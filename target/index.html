@@ -54,7 +54,11 @@ nav button.on .ic{background:#e9f0ff}
 .cal .d.today{border-color:var(--acc)}
 .cal .d.sel{background:var(--acc);color:#fff}
 .cal .d em{font-style:normal;font-size:9px;font-weight:700;margin-top:1px}
-.cal .d.has em{color:var(--ok)}.cal .d.sel em{color:#fff}
+.cal .d.has em{color:var(--ok)}.cal .d.got em{color:var(--ok)}.cal .d.exp em{color:var(--acc)}.cal .d.mine em{color:#7c3aed}.cal .d.sel em{color:#fff}
+.cal .d em{font-size:10px}
+.expsum{margin-top:12px;padding:10px 12px;background:var(--bg);border-radius:12px}.expsum b{font-size:18px}.expsum small{font-size:12px}
+.legend{margin-top:4px}.lg{font-size:10px}.lg.got{color:var(--ok)}.lg.exp{color:var(--acc)}.lg.mine{color:#7c3aed}
+.taga,.tagm{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;margin-top:3px}.taga{background:#e9f0ff;color:var(--acc)}.tagm{background:#f3e8ff;color:#7c3aed}
 .btn{display:block;width:100%;height:46px;border-radius:12px;border:0;background:var(--acc);color:#fff;font-size:15px;font-weight:700;margin-top:10px}
 .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
 .btn.danger{background:#fff;color:var(--bad);border:1px solid #fecaca}
@@ -223,6 +227,9 @@ function sanitizeState(D){
     for(const k in (m.logs||{})){if(!DAY_RE.test(k)||!Array.isArray(m.logs[k]))continue;
       o.logs[k]=m.logs[k].filter(r=>r&&typeof r==='object').map(r=>{const ni=mapI(r.i!==undefined?r.i:r.a);if(!ni)return null;const rec={id:cleanId(r.id),i:ni,q:Math.max(0,Math.round(cNum(r.q)))};
         if(r.s!=null){const ns=(subMap[ni]||{})[String(r.s)]||(ID_RE.test(String(r.s))?String(r.s):null);if(ns)rec.s=ns;}if(r.y)rec.y=Math.max(0,cNum(r.y));if(r.a!==undefined&&r.i===undefined)rec.a=r.a;return rec;}).filter(Boolean);}
+    if(m.plan&&typeof m.plan==='object'){o.plan={};for(const k in m.plan){if(!DAY_RE.test(k)||!Array.isArray(m.plan[k]))continue;
+      const ps=m.plan[k].filter(q=>q&&typeof q==='object').slice(0,30).map(q=>{const ni=mapI(q.i);if(!ni)return null;const r={i:ni,q:Math.min(99,Math.max(1,Math.round(cNum(q.q)||1)))};if(q.s!=null){const ns=(subMap[ni]||{})[String(q.s)]||(ID_RE.test(String(q.s))?String(q.s):null);if(ns)r.s=ns;}return r;}).filter(Boolean);
+      if(ps.length)o.plan[k]=ps;}}
     out.months[ym]=o;}
   if(Array.isArray(D.acts))out.acts=D.acts; // 旧形式（あとで移行）
   out.ptCut=D.ptCut===undefined?undefined:cNumB(D.ptCut);
@@ -686,6 +693,7 @@ async function cloudAfterLogin(){
   if(!local){S={months:{},items:[],ptCut:600,me:{id:CL.user.id,name:mem.name}};}
   S.cloudUser=CL.user.id;S.me.id=CL.user.id;S.me.name=mem.name;
   CL.ok=true;
+  if(shPull())S.savedAt=Date.now()+1;
   // 店長が配った設定が新しければ反映
   if(CL.shop.cfg&&CL.shop.cfg_at&&(!S.cfgAt||S.cfgAt<CL.shop.cfg_at)){S.cfgAt=CL.shop.cfg_at;applyCfg(CL.shop.cfg,true);CL.info='店長が配った最新の設定を反映しました';}
   if(!row||!row.data||!row.data.months||(S.savedAt||0)>(row.data.savedAt||0)||CL.info)changed();else{CL.lastSync=new Date(row.updated_at);setMsg('サーバーと同期済み');}
@@ -1117,14 +1125,65 @@ function todayView(ym,m){
   return h;
 }
 
+// ---- シフト連携（takamiと同じスマホ・同じブラウザで共有）----
+const SHK='phx_shift_v1';
+function shRead(){try{const o=JSON.parse(localStorage.getItem(SHK)||'null');if(o&&typeof o==='object'&&o.d&&typeof o.d==='object'&&!Array.isArray(o.d))return o;}catch(e){}return{v:1,d:{}};}
+function shWrite(o){const lim=new Date(Date.now()-400*864e5).toISOString().slice(0,10);for(const k in o.d)if(!DAY_RE.test(k)||k<lim)delete o.d[k];try{localStorage.setItem(SHK,JSON.stringify(o));}catch(e){}}
+function shPub(k,off){if(!SETS_ON||!DAY_RE.test(k))return;const o=shRead();o.d[k]={v:off?'off':'w',t:Date.now()};shWrite(o);}
+function shPull(){if(!SETS_ON)return false;const o=shRead();let seed=false,ch=false;
+  for(const ym in S.months)for(const k of (S.months[ym].off||[]))if(!o.d[k]){o.d[k]={v:'off',t:0};seed=true;}
+  if(seed)shWrite(o);
+  for(const k in o.d){if(!DAY_RE.test(k))continue;const x=o.d[k];if(!x||typeof x.v!=='string')continue;
+    const off=x.v==='off',ym=k.slice(0,7),has=!!(S.months[ym]&&S.months[ym].off.includes(k));if(off===has)continue;
+    const mm=ensure(ym);if(off)mm.off.push(k);else mm.off=mm.off.filter(z=>z!==k);ch=true;}
+  return ch;}
+function toggleOffDay(k){const m=ensure(k.slice(0,7)),i=m.off.indexOf(k);if(i>=0)m.off.splice(i,1);else m.off.push(k);shPub(k,i<0);changed();}
+// ---- 想定獲得ポイント ----
+function unitPtOf(it,flt){const all=subsOf(it);if(!all.length)return ptOf(it)||0;const sb=all.filter(x=>(!flt||x.cut)&&x.pt!==''&&x.pt!=null);return sb.length?sb.reduce((a,x)=>a+Number(x.pt||0),0)/sb.length:0;}
+const planOf=(m,k)=>(m.plan||{})[k]||null;
+function planPt(p){return p.reduce((a,q)=>{const x=partInfo(q);return a+(x?x.total:0);},0);}
+function dayPts(m,k){let t=0;for(const r of ((m.logs||{})[k]||[])){const it=S.items.find(x=>x.id===r.i);if(it)t+=r.q*logPt(it,r);}return t;}
+function planInfo(ym){
+  if(ym<curYM)return null;const m=monthOf(ym),n=daysIn(ym),start=ym===curYM?todayKey:dkey(ym,1);
+  const days=[];for(let d=1;d<=n;d++){const k=dkey(ym,d);if(k>=start&&!m.off.includes(k))days.push(k);}
+  const autoN=days.filter(k=>!planOf(m,k)).length,rows=[];
+  for(const it of S.items){const r=calc(ym,it),o=r.t.goal||r.t.cut;if(!o||o.yen)continue;
+    let rem=Math.max(0,o.T-(ym===curYM?o.tot-o.now:0));const cs=cutSet(it)||[];
+    for(const k of days){const p=planOf(m,k);if(p)for(const q of p)if(q.i===it.id&&(!o.flt||cs.includes(q.s)))rem-=q.q;}
+    const per=autoN?Math.max(0,rem)/autoN:0;if(per<=0)continue;const up=unitPtOf(it,o.flt);
+    rows.push({label:(it.name||'名前なし')+(o.flt?'（'+cutNames(it)+'）':''),unit:it.unit||'件',q:per,pt:up,total:per*up,kind:r.t.goal?'目標':'足切り'});}
+  return{rows,pt:rows.reduce((a,x)=>a+x.total,0),days};}
+function dayExp(m,k,PI){if(m.off.includes(k))return null;if(k<todayKey){const v=dayPts(m,k);return v?{kind:'done',pt:v}:null;}
+  const p=planOf(m,k);if(p)return{kind:'plan',pt:planPt(p)};return PI&&PI.pt>0?{kind:'auto',pt:PI.pt}:null;}
+const f1=n=>(Math.round(n*10)/10).toLocaleString('ja-JP');
+function planBlock(ym,k,PI){
+  const m=monthOf(ym),E=view.planEdit&&view.planEdit.k===k?view.planEdit:null,[,mm,dd]=k.split('-'),ttl=(k===todayKey?'今日':Number(mm)+'月'+Number(dd)+'日')+'の想定獲得ポイント';
+  if(E){return `<div class="card"><div class="iname">${ttl}</div><div class="sub">この日にとれそうな項目と件数を入れてください。</div>
+    ${E.parts.map((q,i)=>`<div class="flex" style="gap:6px;margin-top:8px"><select data-a="plpart" data-i="${i}" style="flex:1;min-width:0">${itemOptions(q.i+'|'+(q.s||''))}</select><select data-a="plqty" data-i="${i}" style="width:64px">${Array.from({length:20},(_,n)=>`<option ${n+1===q.q?'selected':''}>${n+1}</option>`).join('')}</select><button class="mini" data-a="pldel" data-i="${i}" style="color:var(--bad)">✕</button></div>`).join('')}
+    <button class="btn ghost" data-a="pladd" style="margin-top:10px">＋ 項目を足す</button>
+    ${(S.sets||[]).length?`<div class="sub" style="margin-top:10px">自分セットから足す</div><div class="flex" style="gap:6px;flex-wrap:wrap;margin-top:6px">${S.sets.map(st=>`<button class="mini" data-a="plset" data-id="${st.id}" style="padding:0 10px">📦 ${esc(st.name||'セット')}</button>`).join('')}</div>`:''}
+    <div class="between" style="margin-top:10px">合計 <b class="ptn" style="font-size:22px">${fmt(planPt(E.parts))}<small> pt</small></b></div>
+    <div class="flex" style="gap:8px"><button class="btn ghost" data-a="plcancel">やめる</button><button class="btn" data-a="plsave">保存</button></div></div>`;}
+  const p=planOf(m,k);
+  if(p){const rows=p.map(q=>partInfo(q)).filter(Boolean);
+    return `<div class="card"><div class="between" style="align-items:flex-start"><div><div class="iname">${ttl}</div><div class="sub"><span class="tagm">自分で入れた予定</span></div></div><div class="ptn" style="font-size:28px;color:#7c3aed">${fmt(planPt(p))}<small> pt</small></div></div>
+      <div style="margin-top:6px">${rows.map(x=>`<div class="drow"><div>${esc(x.label)}</div><div class="sub">${fmt(x.pt)}pt × ${x.q} ＝ <b style="color:var(--ink)">${fmt(x.total)}pt</b></div></div>`).join('')}</div>
+      <div class="flex" style="gap:8px"><button class="btn ghost" data-a="plauto">自動に戻す</button><button class="btn" data-a="pledit">直す</button></div></div>`;}
+  if(!PI)return '';
+  return `<div class="card"><div class="between" style="align-items:flex-start"><div><div class="iname">${ttl}</div><div class="sub"><span class="taga">自動の想定</span></div></div><div class="ptn" style="font-size:28px">${fmt(Math.round(PI.pt))}<small> pt</small></div></div>
+    ${PI.rows.length?`<div style="margin-top:6px">${PI.rows.map(x=>`<div class="drow"><div>${esc(x.label)}<span class="sub">（${x.kind}）</span></div><div class="sub">${f1(x.q)}${esc(x.unit)} × ${f1(x.pt)}pt ≒ <b style="color:var(--ink)">${f1(x.total)}pt</b></div></div>`).join('')}</div>
+    <div class="sub" style="margin-top:6px">残りの目標（なければ足切り）を、残りの出勤日で割った数です。自分で予定を入れた日の分は先に引いています。</div>`:`<div class="sub" style="margin-top:6px">目標・足切りが残っている項目がありません。</div>`}
+    <button class="btn" data-a="pledit">この日の予定を自分で入れる</button></div>`;
+}
 function calView(ym,m){
-  const n=daysIn(ym),first=dow(dkey(ym,1));
+  const n=daysIn(ym),first=dow(dkey(ym,1)),PI=SETS_ON?planInfo(ym):null;
   if(view.sel.slice(0,7)!==ym)view.sel=ym===curYM?todayKey:dkey(ym,1);
   let g='<div class="cal">'+['日','月','火','水','木','金','土'].map(w=>`<div class="h">${w}</div>`).join('');
   for(let i=0;i<first;i++)g+='<div></div>';
   for(let d=1;d<=n;d++){
     const k=dkey(ym,d),off=m.off.includes(k),e=m.entries[k],has=e&&Object.values(e).some(v=>Number(v));
-    g+=`<button class="d ${off?'off':''} ${k===todayKey?'today':''} ${k===view.sel?'sel':''} ${has?'has':''}" data-a="pick" data-k="${k}">${d}<em>${off?'休':has?'●':''}</em></button>`;
+    const ex=SETS_ON?dayExp(m,k,PI):null,cls=ex?(ex.kind==='done'?'got':ex.kind==='plan'?'mine':'exp'):'';
+    g+=`<button class="d ${off?'off':''} ${k===todayKey?'today':''} ${k===view.sel?'sel':''} ${has?'has':''} ${cls}" data-a="pick" data-k="${k}">${d}<em>${off?'休':ex?fmt(Math.round(ex.pt)):has?'●':''}</em></button>`;
   }
   g+='</div>';
   const k=view.sel,off=m.off.includes(k),[,mm,dd]=k.split('-');
@@ -1134,8 +1193,10 @@ function calView(ym,m){
   else det+='<div style="margin-top:6px">'+S.items.map(it=>`<div class="drow"><div>${esc(it.name)}</div><div class="flex"><input type="number" inputmode="decimal" placeholder="0" value="${(m.entries[k]||{})[it.id]??''}" data-a="setDay" data-id="${it.id}"><span class="sub">${esc(it.unit||'')}</span></div></div>`).join('')+'</div>';
   const om=!!view.offMode,offN=m.off.length;
   const head=`<div class="between" style="align-items:center;margin-bottom:10px"><div><div class="iname">シフト</div><div class="sub">出勤 ${n-offN}日・休み ${offN}日</div></div><button class="offbtn ${om?'on':''}" data-a="offmode">${om?'✓ 入力完了':'休み入力'}</button></div>`;
+  let sum='';if(SETS_ON&&S.items.length){let got=0,fut=0;for(let d=1;d<=n;d++){const e=dayExp(m,dkey(ym,d),PI);if(!e)continue;if(e.kind==='done')got+=e.pt;else fut+=e.pt;}
+    const pc=ptCutOf();sum=`<div class="expsum"><div class="between"><span class="sub">この月の想定</span><b>${fmt(Math.round(got+fut))}<small> pt</small>${pc!==null?`<span class="sub"> / 足切り ${fmt(pc)}pt</span>`:''}</b></div><div class="sub">実績 ${fmt(Math.round(got))}pt ＋ これからの想定 ${fmt(Math.round(fut))}pt</div><div class="sub legend"><span class="lg got">■</span>実績　<span class="lg exp">■</span>自動の想定　<span class="lg mine">■</span>自分で入れた予定</div></div>`;}
   const hint=om?`<div class="omhint">休みの日をタップしてください。もう一度タップすると出勤に戻ります。終わったら右上の「入力完了」を押してください。</div>`:`<div class="sub" style="margin-top:8px">日付をタップ → その日の実績の入力・修正ができます。休みは右上の「休み入力」から。</div>`;
-  return `<div class="card ${om?'omcard':''}">${head}${g}${hint}</div>${om?'':`<div class="card">${det}</div>${off?'':logBlock(k)}`}`;
+  return `<div class="card ${om?'omcard':''}">${head}${g}${om?'':sum}${hint}</div>${om?'':`<div class="card">${det}</div>${off?'':(SETS_ON&&k>=todayKey?planBlock(ym,k,PI):'')+logBlock(k)}`}`;
 }
 
 function setView(ym,m){
@@ -1396,8 +1457,15 @@ $app.addEventListener('click',e=>{
   if(a==='bkrestore'){backupRestore();return;}
   if(a==='toggle'){openId=openId===id?null:id;delAsk=null;render();return;}
   if(a==='offmode'){view.offMode=!view.offMode;render();return;}
-  if(a==='pick'){if(view.offMode){const k=t.dataset.k,m=ensure(k.slice(0,7)),i=m.off.indexOf(k);if(i>=0)m.off.splice(i,1);else m.off.push(k);changed();render();return;}view.sel=t.dataset.k;render();return;}
-  if(a==='toggleOff'){const m=ensure(view.ym);const i=m.off.indexOf(view.sel);if(i>=0)m.off.splice(i,1);else m.off.push(view.sel);changed();render();return;}
+  if(a==='pick'){if(view.offMode){toggleOffDay(t.dataset.k);render();return;}view.sel=t.dataset.k;view.planEdit=null;render();return;}
+  if(a==='toggleOff'){toggleOffDay(view.sel);render();return;}
+  if(a==='pledit'){const k=view.sel,p=planOf(monthOf(k.slice(0,7)),k);const f=S.items[0];view.planEdit={k,parts:p?p.map(q=>({i:q.i,s:q.s||null,q:q.q})):(f?[{i:f.id,s:(subsOf(f)[0]||{}).id||null,q:1}]:[])};render();return;}
+  if(a==='pladd'){const E=view.planEdit;if(!E)return;const f=S.items[0];if(f&&E.parts.length<30)E.parts.push({i:f.id,s:(subsOf(f)[0]||{}).id||null,q:1});render();return;}
+  if(a==='pldel'){const E=view.planEdit;if(!E)return;E.parts.splice(Number(t.dataset.i),1);render();return;}
+  if(a==='plset'){const E=view.planEdit;if(!E)return;const st=(S.sets||[]).find(x=>x.id===t.dataset.id);if(!st)return;for(const q of st.parts){const ex=E.parts.find(z=>z.i===q.i&&(z.s||null)===(q.s||null));if(ex)ex.q=Math.min(99,ex.q+q.q);else if(E.parts.length<30)E.parts.push({i:q.i,s:q.s||null,q:q.q});}render();return;}
+  if(a==='plcancel'){view.planEdit=null;render();return;}
+  if(a==='plsave'){const E=view.planEdit;if(!E)return;const m=ensure(E.k.slice(0,7));m.plan=m.plan||{};const ps=E.parts.filter(q=>q.i&&q.q>0).map(q=>{const r={i:q.i,q:q.q};if(q.s)r.s=q.s;return r;});if(ps.length)m.plan[E.k]=ps;else delete m.plan[E.k];view.planEdit=null;changed();render();return;}
+  if(a==='plauto'){const m=ensure(view.sel.slice(0,7));if(m.plan)delete m.plan[view.sel];changed();render();return;}
   if(a==='add'||a==='preset'){S.items.push({id:(openId=uid()),name:a==='preset'?t.dataset.n:'',unit:a==='preset'?t.dataset.u:'件',pt:'',cut:{fixed:true,value:''},goal:{fixed:false,value:''}});changed();render();return;}
   if(a==='fixed'){const it=findItem(id);if(!it)return;it[t.dataset.k].fixed=t.dataset.v==='1';changed();render();return;}
   if(a==='up'||a==='down'){const L=S.items;const i=L.findIndex(x=>x.id===id),j=a==='up'?i-1:i+1;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];changed();render();return;}
@@ -1410,6 +1478,7 @@ $app.addEventListener('change',e=>{
   const a=t.dataset.a,id=t.dataset.id;if(!a)return;
   if(a==='separt'||a==='seqty'){const E=view.setEdit;if(!E)return;const nm=(document.getElementById('sename')||{}).value;if(nm!=null)E.name=nm;const q=E.parts[Number(t.dataset.i)];if(!q)return;
     if(a==='seqty')q.q=Number(t.value);else{const [ii,ss]=t.value.split('|');q.i=ii;q.s=ss||null;}render();return;}
+  if(a==='plpart'||a==='plqty'){const E=view.planEdit;if(!E)return;const q=E.parts[Number(t.dataset.i)];if(!q)return;if(a==='plqty')q.q=Math.min(99,Math.max(1,Number(t.value)||1));else{const [ii,ss]=t.value.split('|');q.i=ii;q.s=ss||null;}render();return;}
   if(a==='myname'){S.me.name=t.value.trim();changed();return;}
   if(a==='ptcut'){S.ptCut=t.value===''?'':Number(t.value);changed();return;}
   const m=ensure(view.ym);
@@ -1424,6 +1493,9 @@ $app.addEventListener('change',e=>{
 });
 const _r=render;render=function(){_r();updPrev();};
 if(SHARED&&CUR&&S.pendingCfg){const c=S.pendingCfg;delete S.pendingCfg;applyCfg(c);}
+if(SETS_ON){if(shPull())changed();
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&shPull()){changed();render();}});
+  window.addEventListener('storage',e=>{if(e.key===SHK&&shPull()){changed();render();}});}
 if(CLOUD)cloudBoot();else{render();cfgFromHash();reportFromHash();}
 })();
 </script>

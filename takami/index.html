@@ -328,7 +328,23 @@ function agg(from,to){
 const storeOf=k=>S.stores.find(x=>x.id===S.st[k])||null;
 const dayChips=k=>{const so=S.st[k]||'',off=S.off.includes(k);const opts=[['w','出勤',!off&&!so,'#16a34a'],['off','休み',off,'#94a3b8']].concat(S.stores.map(x=>[x.id,'応援 '+x.name,so===x.id,'#7c3aed']));
   return `<div class="chips">${opts.map(([v,n,on,c])=>`<button class="chip" data-a="dayset" data-v="${v}" data-k="${k}" style="${on?`background:${c};border-color:${c};color:#fff`:''}">${on?'✓ ':''}${esc(n)}</button>`).join('')}</div>`;};
-function setDay(k,v){if(!DAY_RE.test(k))return;S.off=S.off.filter(x=>x!==k);delete S.st[k];if(v==='off')S.off.push(k);else if(S.stores.some(x=>x.id===v))S.st[k]=v;}
+function setDay(k,v,quiet){if(!DAY_RE.test(k))return;S.off=S.off.filter(x=>x!==k);delete S.st[k];if(v==='off')S.off.push(k);else if(S.stores.some(x=>x.id===v))S.st[k]=v;if(!quiet)shPub(k);}
+// ---- シフト連携（目標達成マネージャーと同じスマホ・同じブラウザで共有）----
+const SHK='phx_shift_v1';
+function shRead(){try{const o=JSON.parse(localStorage.getItem(SHK)||'null');if(o&&typeof o==='object'&&o.d&&typeof o.d==='object'&&!Array.isArray(o.d))return o;}catch(e){}return{v:1,d:{}};}
+function shWrite(o){const lim=new Date(Date.now()-400*864e5).toISOString().slice(0,10);for(const k in o.d)if(!DAY_RE.test(k)||k<lim)delete o.d[k];try{localStorage.setItem(SHK,JSON.stringify(o));}catch(e){}}
+function shVal(k){if(S.off.includes(k))return 'off';const so=S.stores.find(x=>x.id===S.st[k]);return so?'sup:'+so.name:'w';}
+function shPub(k){if(!DAY_RE.test(k))return;const o=shRead();o.d[k]={v:shVal(k),t:Date.now()};shWrite(o);}
+function shPull(){const o=shRead();let seed=false,ch=false;
+  for(const k of S.off)if(!o.d[k]){o.d[k]={v:'off',t:0};seed=true;}
+  for(const k in S.st)if(!o.d[k]){o.d[k]={v:shVal(k),t:0};seed=true;}
+  if(seed)shWrite(o);
+  for(const k in o.d){if(!DAY_RE.test(k))continue;const x=o.d[k];if(!x||typeof x.v!=='string'||x.v===shVal(k))continue;
+    if(x.v==='off')setDay(k,'off',1);
+    else if(x.v.startsWith('sup:')){const so=S.stores.find(z=>z.name===x.v.slice(4));if(so)setDay(k,so.id,1);else if(S.off.includes(k))setDay(k,'w',1);else continue;}
+    else setDay(k,'w',1);
+    ch=true;}
+  return ch;}
 const isOff=k=>S.off.includes(k);
 function monthWork(ym){const n=daysIn(ym),out=[];for(let d=1;d<=n;d++){const k=ym+'-'+pad(d);if(!isOff(k))out.push(k);}return out;}
 function remWork(ym){const w=monthWork(ym);if(ym<curYM)return 0;if(ym>curYM)return w.length;return w.filter(k=>k>=todayKey).length;}
@@ -600,8 +616,8 @@ document.addEventListener('click',async e=>{
   if(a==='dayset'){setDay(t.dataset.k,t.dataset.v);save();render();return;}
   if(a==='shp'){view.shp=t.dataset.v;render();return;}
   if(a==='stadd'){if(S.stores.length>=20)return;S.stores.push({id:uid(),name:'新しい店舗'});save();render();return;}
-  if(a==='stdel'){if(view.del!==id){view.del=id;render();return;}S.stores=S.stores.filter(x=>x.id!==id);for(const k in S.st)if(S.st[k]===id)delete S.st[k];if(view.shp===id)view.shp='off';view.del=null;save();render();return;}
-  if(a==='offt'){const k=t.dataset.k,i=S.off.indexOf(k);if(i>=0)S.off.splice(i,1);else S.off.push(k);save();render();return;}
+  if(a==='stdel'){if(view.del!==id){view.del=id;render();return;}S.stores=S.stores.filter(x=>x.id!==id);for(const k in S.st)if(S.st[k]===id){delete S.st[k];shPub(k);}if(view.shp===id)view.shp='off';view.del=null;save();render();return;}
+  if(a==='offt'){const k=t.dataset.k,i=S.off.indexOf(k);if(i>=0)S.off.splice(i,1);else{S.off.push(k);delete S.st[k];}shPub(k);save();render();return;}
   if(a==='goin'){view.day=t.dataset.k;view.tab='in';render();window.scrollTo(0,0);return;}
   if(a==='send'||a==='copy'){const txt=reportText(t.dataset.k,t.dataset.f);
     if(a==='send'&&navigator.share){try{await navigator.share({text:txt});return;}catch(err){if(err&&err.name==='AbortError')return;}}
@@ -622,7 +638,7 @@ document.addEventListener('change',e=>{
   const a=t.dataset.a;if(!a)return;const id=t.dataset.id;
   if(a==='from'||a==='to'){if(DAY_RE.test(t.value))view[a]=t.value;render();return;}
   if(a==='note'){const k=t.dataset.k,n=S.notes[k]=S.notes[k]||{memo:'',mgr:'',bu:''};n[t.dataset.f]=t.value.slice(0,3000);if(!n.memo&&!n.mgr&&!n.bu)delete S.notes[k];save();toast('保存しました');return;}
-  if(a==='stf'){const x=S.stores.find(v=>v.id===id);if(!x)return;x.name=t.value.slice(0,12)||'店舗';save();render();return;}
+  if(a==='stf'){const x=S.stores.find(v=>v.id===id);if(!x)return;x.name=t.value.slice(0,12)||'店舗';for(const k in S.st)if(S.st[k]===id)shPub(k);save();render();return;}
   if(a==='ptcut'){S.ptCut=numB(t.value);save();render();return;}
   if(a==='tval'){if(BAD_K(id))return;setT(view.ym,id,t.dataset.k,numB(t.value));save();render();return;}
 });
@@ -641,6 +657,9 @@ function gateView(){document.getElementById('hd').innerHTML='<div class="hrow"><
     if(h===GATE_H){gateOK=true;try{localStorage.setItem(GATE_LS,h);}catch(e){}render();}else document.getElementById('gmsg').textContent='合言葉がちがいます';};
   document.getElementById('gok').onclick=go;document.getElementById('gpw').onkeydown=e=>{if(e.key==='Enter')go();};}
 let gateOK=false;try{gateOK=localStorage.getItem(GATE_LS)===GATE_H;}catch(e){}
+if(shPull())save();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&shPull()){save();if(gateOK)render();}});
+window.addEventListener('storage',e=>{if(e.key===SHK&&shPull()){save();if(gateOK)render();}});
 if(gateOK)render();else gateView();
 </script>
 </body>
