@@ -61,6 +61,7 @@ nav button.on .ic{background:#e9f0ff}
 .seg2{display:flex;background:var(--bg);border-radius:10px;padding:3px}.seg2 button{border:0;background:none;padding:6px 14px;border-radius:8px;font-size:13.5px;font-weight:600;color:var(--sub)}.seg2 button.on{background:var(--acc);color:#fff}.seg2 button.on.off{background:#64748b}
 .dexp{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}.dpt{font-size:24px}.dpt small{font-size:12px}.dbk{margin-top:2px;line-height:1.5}
 .btn.sm{height:38px;font-size:14px;margin-top:0}
+.pbar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f3e8ff;color:#5b21b6;border-radius:12px;padding:8px 10px;margin-bottom:8px}.pbar .sub{color:#6d28d9}.pastecard{box-shadow:0 0 0 2px #a78bfa}
 .dexp select{height:38px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 8px;font-size:14px;color:var(--ink)}
 .expsum{margin-top:12px;padding:10px 12px;background:var(--bg);border-radius:12px}.expsum b{font-size:18px}.expsum small{font-size:12px}
 .legend{margin-top:4px}.lg{font-size:10px}.lg.got{color:var(--ok)}.lg.exp{color:var(--acc)}.lg.mine{color:#7c3aed}
@@ -1177,7 +1178,7 @@ function dayPanel(ym,k,m,PI){
   if(p){const rows=p.map(q=>partInfo(q)).filter(Boolean);
     return h+`<div class="dexp"><div class="between"><span class="tagm">自分で入れた予定</span><b class="dpt" style="color:#7c3aed">${fmt(planPt(p))}<small> pt</small></b></div>
       <div class="sub dbk">${rows.map(x=>`${esc(x.label)} ×${x.q}`).join('・')}</div>
-      <div class="flex" style="gap:8px;margin-top:8px"><button class="btn ghost sm" data-a="plauto">自動に戻す</button><button class="btn sm" data-a="pledit">予定を直す</button></div></div></div>`;}
+      <div class="flex" style="gap:6px;margin-top:8px"><button class="btn ghost sm" data-a="plauto">自動に戻す</button><button class="btn ghost sm" data-a="plcopy">📋 コピー</button><button class="btn sm" data-a="pledit">直す</button></div></div></div>`;}
   return h+`<div class="dexp"><div class="between"><span class="taga">自動の想定</span><b class="dpt">${fmt(Math.round(PI?PI.pt:0))}<small> pt</small></b></div>
     <div class="sub dbk">${PI&&PI.rows.length?PI.rows.map(x=>`${esc(x.label)} ${f1(x.q)}${esc(x.unit)}`).join('・'):'目標・足切りが残っている項目はありません'}</div>
     <button class="btn sm" data-a="pledit" style="margin-top:8px">この日の予定を自分で入れる</button></div></div>`;
@@ -1202,7 +1203,9 @@ function calView(ym,m){
   let sum='';if(SETS_ON&&S.items.length){let got=0,fut=0;for(let d=1;d<=n;d++){const e=dayExp(m,dkey(ym,d),PI);if(!e)continue;if(e.kind==='done')got+=e.pt;else fut+=e.pt;}
     const pc=ptCutOf();sum=`<div class="expsum"><div class="between"><span class="sub">この月の想定</span><b>${fmt(Math.round(got+fut))}<small> pt</small>${pc!==null?`<span class="sub"> / 足切り ${fmt(pc)}pt</span>`:''}</b></div><div class="between sub"><span>実績 ${fmt(Math.round(got))} ＋ これから ${fmt(Math.round(fut))}</span><span class="legend"><span class="lg got">■</span>実績 <span class="lg exp">■</span>自動 <span class="lg mine">■</span>予定</span></div></div>`;}
   const hint=om?`<div class="omhint">休みの日をタップしてください。もう一度タップすると出勤に戻ります。終わったら右上の「入力完了」を押してください。</div>`:'';
-  return `<div class="card calcard ${om?'omcard':''}">${head}${g}${om?hint:dayPanel(ym,k,m,PI)+sum}</div>${om||off?'':`<div class="card">${det}</div>${logBlock(k)}`}`;
+  const pm=!om&&view.pasteMode&&view.clip;
+  const pbar=pm?`<div class="pbar"><div><b>📋 ${fmt(planPt(view.clip))}pt の予定をコピー中</b><div class="sub">貼り付けたい日をタップ（何日でもOK）。もう一度タップで取り消し</div></div><button class="mini" data-a="pasteend" style="padding:0 14px;flex:none;white-space:nowrap">終わる</button></div>`:'';
+  return `<div class="card calcard ${om?'omcard':''} ${pm?'pastecard':''}">${head}${pbar}${g}${om?hint:pm?sum:dayPanel(ym,k,m,PI)+sum}</div>${om||off?'':`<div class="card">${det}</div>${logBlock(k)}`}`;
 }
 function setView(ym,m){
   const mo=Number(ym.split('-')[1]);
@@ -1462,6 +1465,12 @@ $app.addEventListener('click',e=>{
   if(a==='bkrestore'){backupRestore();return;}
   if(a==='toggle'){openId=openId===id?null:id;delAsk=null;render();return;}
   if(a==='offmode'){view.offMode=!view.offMode;render();return;}
+  if(a==='plcopy'){const p=planOf(monthOf(view.sel.slice(0,7)),view.sel);if(!p)return;view.clip=p.map(q=>Object.assign({},q));view.pasteMode=true;view.planEdit=null;render();return;}
+  if(a==='pasteend'){view.pasteMode=false;render();return;}
+  if(a==='pick'&&view.pasteMode&&view.clip){const k=t.dataset.k,m=ensure(k.slice(0,7));
+    if(k<todayKey||m.off.includes(k)){setMsg(k<todayKey?'過ぎた日には貼り付けできません':'休みの日には貼り付けできません');return;}
+    m.plan=m.plan||{};const cur=m.plan[k],same=cur&&JSON.stringify(cur)===JSON.stringify(view.clip);
+    if(same)delete m.plan[k];else m.plan[k]=view.clip.map(q=>Object.assign({},q));view.sel=k;changed();render();return;}
   if(a==='pick'){if(view.offMode){toggleOffDay(t.dataset.k);render();return;}view.sel=t.dataset.k;view.planEdit=null;render();return;}
   if(a==='toggleOff'){toggleOffDay(view.sel);render();return;}
   if(a==='dayoff'){const k=view.sel,want=t.dataset.v==='1',m=monthOf(k.slice(0,7));if(m.off.includes(k)!==want){toggleOffDay(k);view.planEdit=null;}render();return;}
