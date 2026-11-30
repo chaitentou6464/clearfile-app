@@ -56,6 +56,12 @@ nav button.on .ic{background:#e9f0ff}
 .cal .d em{font-style:normal;font-size:9px;font-weight:700;margin-top:1px}
 .cal .d.has em{color:var(--ok)}.cal .d.got em{color:var(--ok)}.cal .d.exp em{color:var(--acc)}.cal .d.mine em{color:#7c3aed}.cal .d.sel em{color:#fff}
 .cal .d em{font-size:10px}
+.calcard .cal .d{aspect-ratio:auto;height:44px;font-size:13.5px}.calcard .cal{gap:3px}
+.dpan{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}.dttl{font-size:16px}
+.seg2{display:flex;background:var(--bg);border-radius:10px;padding:3px}.seg2 button{border:0;background:none;padding:6px 14px;border-radius:8px;font-size:13.5px;font-weight:600;color:var(--sub)}.seg2 button.on{background:var(--acc);color:#fff}.seg2 button.on.off{background:#64748b}
+.dexp{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}.dpt{font-size:24px}.dpt small{font-size:12px}.dbk{margin-top:2px;line-height:1.5}
+.btn.sm{height:38px;font-size:14px;margin-top:0}
+.dexp select{height:38px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 8px;font-size:14px;color:var(--ink)}
 .expsum{margin-top:12px;padding:10px 12px;background:var(--bg);border-radius:12px}.expsum b{font-size:18px}.expsum small{font-size:12px}
 .legend{margin-top:4px}.lg{font-size:10px}.lg.got{color:var(--ok)}.lg.exp{color:var(--acc)}.lg.mine{color:#7c3aed}
 .taga,.tagm{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;margin-top:3px}.taga{background:#e9f0ff;color:var(--acc)}.tagm{background:#f3e8ff;color:#7c3aed}
@@ -1156,24 +1162,25 @@ function planInfo(ym){
 function dayExp(m,k,PI){if(m.off.includes(k))return null;if(k<todayKey){const v=dayPts(m,k);return v?{kind:'done',pt:v}:null;}
   const p=planOf(m,k);if(p)return{kind:'plan',pt:planPt(p)};return PI&&PI.pt>0?{kind:'auto',pt:PI.pt}:null;}
 const f1=n=>(Math.round(n*10)/10).toLocaleString('ja-JP');
-function planBlock(ym,k,PI){
-  const m=monthOf(ym),E=view.planEdit&&view.planEdit.k===k?view.planEdit:null,[,mm,dd]=k.split('-'),ttl=(k===todayKey?'今日':Number(mm)+'月'+Number(dd)+'日')+'の想定獲得ポイント';
-  if(E){return `<div class="card"><div class="iname">${ttl}</div><div class="sub">この日にとれそうな項目と件数を入れてください。</div>
-    ${E.parts.map((q,i)=>`<div class="flex" style="gap:6px;margin-top:8px"><select data-a="plpart" data-i="${i}" style="flex:1;min-width:0">${itemOptions(q.i+'|'+(q.s||''))}</select><select data-a="plqty" data-i="${i}" style="width:64px">${Array.from({length:20},(_,n)=>`<option ${n+1===q.q?'selected':''}>${n+1}</option>`).join('')}</select><button class="mini" data-a="pldel" data-i="${i}" style="color:var(--bad)">✕</button></div>`).join('')}
-    <button class="btn ghost" data-a="pladd" style="margin-top:10px">＋ 項目を足す</button>
-    ${(S.sets||[]).length?`<div class="sub" style="margin-top:10px">自分セットから足す</div><div class="flex" style="gap:6px;flex-wrap:wrap;margin-top:6px">${S.sets.map(st=>`<button class="mini" data-a="plset" data-id="${st.id}" style="padding:0 10px">📦 ${esc(st.name||'セット')}</button>`).join('')}</div>`:''}
-    <div class="between" style="margin-top:10px">合計 <b class="ptn" style="font-size:22px">${fmt(planPt(E.parts))}<small> pt</small></b></div>
-    <div class="flex" style="gap:8px"><button class="btn ghost" data-a="plcancel">やめる</button><button class="btn" data-a="plsave">保存</button></div></div>`;}
-  const p=planOf(m,k);
+function dayPanel(ym,k,m,PI){
+  const off=m.off.includes(k),[,mm,dd]=k.split('-'),w='日月火水木金土'[dow(k)];
+  let h=`<div class="dpan"><div class="between" style="align-items:center"><b class="dttl">${Number(mm)}/${Number(dd)}（${w}）${k===todayKey?'<span class="sub"> 今日</span>':''}</b>
+    <div class="seg2"><button data-a="dayoff" data-v="0" class="${off?'':'on'}">出勤</button><button data-a="dayoff" data-v="1" class="${off?'on off':''}">休み</button></div></div>`;
+  if(off||!S.items.length)return h+'</div>';
+  if(k<todayKey){const v=dayPts(m,k);return h+`<div class="between dexp"><span class="sub">この日の実績</span><b class="dpt" style="color:var(--ok)">${fmt(v)}<small> pt</small></b></div></div>`;}
+  if(!SETS_ON)return h+'</div>';
+  const E=view.planEdit&&view.planEdit.k===k?view.planEdit:null,p=planOf(m,k);
+  if(E){h+=`<div class="dexp"><div class="between"><span class="tagm">予定を入力中</span><b class="dpt" style="color:#7c3aed">${fmt(planPt(E.parts))}<small> pt</small></b></div>
+      ${E.parts.map((q,i)=>`<div class="flex" style="gap:6px;margin-top:6px"><select data-a="plpart" data-i="${i}" style="flex:1;min-width:0">${itemOptions(q.i+'|'+(q.s||''))}</select><select data-a="plqty" data-i="${i}" style="width:58px">${Array.from({length:20},(_,n)=>`<option ${n+1===q.q?'selected':''}>${n+1}</option>`).join('')}</select><button class="mini" data-a="pldel" data-i="${i}" style="color:var(--bad)">✕</button></div>`).join('')}
+      <div class="flex" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="mini" data-a="pladd" style="padding:0 10px">＋ 項目</button>${(S.sets||[]).map(st=>`<button class="mini" data-a="plset" data-id="${st.id}" style="padding:0 10px">📦 ${esc(st.name||'セット')}</button>`).join('')}</div>
+      <div class="flex" style="gap:8px;margin-top:8px"><button class="btn ghost sm" data-a="plcancel">やめる</button><button class="btn sm" data-a="plsave">保存</button></div></div></div>`;return h;}
   if(p){const rows=p.map(q=>partInfo(q)).filter(Boolean);
-    return `<div class="card"><div class="between" style="align-items:flex-start"><div><div class="iname">${ttl}</div><div class="sub"><span class="tagm">自分で入れた予定</span></div></div><div class="ptn" style="font-size:28px;color:#7c3aed">${fmt(planPt(p))}<small> pt</small></div></div>
-      <div style="margin-top:6px">${rows.map(x=>`<div class="drow"><div>${esc(x.label)}</div><div class="sub">${fmt(x.pt)}pt × ${x.q} ＝ <b style="color:var(--ink)">${fmt(x.total)}pt</b></div></div>`).join('')}</div>
-      <div class="flex" style="gap:8px"><button class="btn ghost" data-a="plauto">自動に戻す</button><button class="btn" data-a="pledit">直す</button></div></div>`;}
-  if(!PI)return '';
-  return `<div class="card"><div class="between" style="align-items:flex-start"><div><div class="iname">${ttl}</div><div class="sub"><span class="taga">自動の想定</span></div></div><div class="ptn" style="font-size:28px">${fmt(Math.round(PI.pt))}<small> pt</small></div></div>
-    ${PI.rows.length?`<div style="margin-top:6px">${PI.rows.map(x=>`<div class="drow"><div>${esc(x.label)}<span class="sub">（${x.kind}）</span></div><div class="sub">${f1(x.q)}${esc(x.unit)} × ${f1(x.pt)}pt ≒ <b style="color:var(--ink)">${f1(x.total)}pt</b></div></div>`).join('')}</div>
-    <div class="sub" style="margin-top:6px">残りの目標（なければ足切り）を、残りの出勤日で割った数です。自分で予定を入れた日の分は先に引いています。</div>`:`<div class="sub" style="margin-top:6px">目標・足切りが残っている項目がありません。</div>`}
-    <button class="btn" data-a="pledit">この日の予定を自分で入れる</button></div>`;
+    return h+`<div class="dexp"><div class="between"><span class="tagm">自分で入れた予定</span><b class="dpt" style="color:#7c3aed">${fmt(planPt(p))}<small> pt</small></b></div>
+      <div class="sub dbk">${rows.map(x=>`${esc(x.label)} ×${x.q}`).join('・')}</div>
+      <div class="flex" style="gap:8px;margin-top:8px"><button class="btn ghost sm" data-a="plauto">自動に戻す</button><button class="btn sm" data-a="pledit">予定を直す</button></div></div></div>`;}
+  return h+`<div class="dexp"><div class="between"><span class="taga">自動の想定</span><b class="dpt">${fmt(Math.round(PI?PI.pt:0))}<small> pt</small></b></div>
+    <div class="sub dbk">${PI&&PI.rows.length?PI.rows.map(x=>`${esc(x.label)} ${f1(x.q)}${esc(x.unit)}`).join('・'):'目標・足切りが残っている項目はありません'}</div>
+    <button class="btn sm" data-a="pledit" style="margin-top:8px">この日の予定を自分で入れる</button></div></div>`;
 }
 function calView(ym,m){
   const n=daysIn(ym),first=dow(dkey(ym,1)),PI=SETS_ON?planInfo(ym):null;
@@ -1187,18 +1194,16 @@ function calView(ym,m){
   }
   g+='</div>';
   const k=view.sel,off=m.off.includes(k),[,mm,dd]=k.split('-');
-  let det=`<div class="between" style="align-items:center"><div class="iname">${Number(mm)}月${Number(dd)}日（${'日月火水木金土'[dow(k)]}）</div><button class="mini" data-a="toggleOff" style="padding:0 10px">${off?'出勤日に戻す':'休みにする'}</button></div>`;
-  if(off)det+=`<div class="sub" style="margin-top:8px">休みの日は残り日数に含めません。</div>`;
-  else if(!S.items.length)det+=`<div class="sub" style="margin-top:8px">項目を追加すると、ここで実績を入力できます。</div>`;
+  let det=`<div class="iname">${Number(mm)}月${Number(dd)}日の実績</div>`;
+  if(!S.items.length)det+=`<div class="sub" style="margin-top:8px">項目を追加すると、ここで実績を入力できます。</div>`;
   else det+='<div style="margin-top:6px">'+S.items.map(it=>`<div class="drow"><div>${esc(it.name)}</div><div class="flex"><input type="number" inputmode="decimal" placeholder="0" value="${(m.entries[k]||{})[it.id]??''}" data-a="setDay" data-id="${it.id}"><span class="sub">${esc(it.unit||'')}</span></div></div>`).join('')+'</div>';
   const om=!!view.offMode,offN=m.off.length;
-  const head=`<div class="between" style="align-items:center;margin-bottom:10px"><div><div class="iname">シフト</div><div class="sub">出勤 ${n-offN}日・休み ${offN}日</div></div><button class="offbtn ${om?'on':''}" data-a="offmode">${om?'✓ 入力完了':'休み入力'}</button></div>`;
+  const head=`<div class="between" style="align-items:center;margin-bottom:6px"><div class="flex" style="gap:8px;align-items:baseline"><span class="iname">シフト</span><span class="sub">出勤 ${n-offN}日・休み ${offN}日</span></div><button class="offbtn ${om?'on':''}" data-a="offmode">${om?'✓ 入力完了':'休みをまとめて入力'}</button></div>`;
   let sum='';if(SETS_ON&&S.items.length){let got=0,fut=0;for(let d=1;d<=n;d++){const e=dayExp(m,dkey(ym,d),PI);if(!e)continue;if(e.kind==='done')got+=e.pt;else fut+=e.pt;}
-    const pc=ptCutOf();sum=`<div class="expsum"><div class="between"><span class="sub">この月の想定</span><b>${fmt(Math.round(got+fut))}<small> pt</small>${pc!==null?`<span class="sub"> / 足切り ${fmt(pc)}pt</span>`:''}</b></div><div class="sub">実績 ${fmt(Math.round(got))}pt ＋ これからの想定 ${fmt(Math.round(fut))}pt</div><div class="sub legend"><span class="lg got">■</span>実績　<span class="lg exp">■</span>自動の想定　<span class="lg mine">■</span>自分で入れた予定</div></div>`;}
-  const hint=om?`<div class="omhint">休みの日をタップしてください。もう一度タップすると出勤に戻ります。終わったら右上の「入力完了」を押してください。</div>`:`<div class="sub" style="margin-top:8px">日付をタップ → その日の実績の入力・修正ができます。休みは右上の「休み入力」から。</div>`;
-  return `<div class="card ${om?'omcard':''}">${head}${g}${om?'':sum}${hint}</div>${om?'':`<div class="card">${det}</div>${off?'':(SETS_ON&&k>=todayKey?planBlock(ym,k,PI):'')+logBlock(k)}`}`;
+    const pc=ptCutOf();sum=`<div class="expsum"><div class="between"><span class="sub">この月の想定</span><b>${fmt(Math.round(got+fut))}<small> pt</small>${pc!==null?`<span class="sub"> / 足切り ${fmt(pc)}pt</span>`:''}</b></div><div class="between sub"><span>実績 ${fmt(Math.round(got))} ＋ これから ${fmt(Math.round(fut))}</span><span class="legend"><span class="lg got">■</span>実績 <span class="lg exp">■</span>自動 <span class="lg mine">■</span>予定</span></div></div>`;}
+  const hint=om?`<div class="omhint">休みの日をタップしてください。もう一度タップすると出勤に戻ります。終わったら右上の「入力完了」を押してください。</div>`:'';
+  return `<div class="card calcard ${om?'omcard':''}">${head}${g}${om?hint:dayPanel(ym,k,m,PI)+sum}</div>${om||off?'':`<div class="card">${det}</div>${logBlock(k)}`}`;
 }
-
 function setView(ym,m){
   const mo=Number(ym.split('-')[1]);
   let h=CLOUD?cloudAccountCard():SHARED?'':`<div class="card"><div class="iname">あなたの名前</div><div class="sub">店長の画面に表示されます</div><div class="field"><input value="${esc(S.me.name)}" data-a="myname" placeholder="例：山田"></div></div>`;
@@ -1459,6 +1464,7 @@ $app.addEventListener('click',e=>{
   if(a==='offmode'){view.offMode=!view.offMode;render();return;}
   if(a==='pick'){if(view.offMode){toggleOffDay(t.dataset.k);render();return;}view.sel=t.dataset.k;view.planEdit=null;render();return;}
   if(a==='toggleOff'){toggleOffDay(view.sel);render();return;}
+  if(a==='dayoff'){const k=view.sel,want=t.dataset.v==='1',m=monthOf(k.slice(0,7));if(m.off.includes(k)!==want){toggleOffDay(k);view.planEdit=null;}render();return;}
   if(a==='pledit'){const k=view.sel,p=planOf(monthOf(k.slice(0,7)),k);const f=S.items[0];view.planEdit={k,parts:p?p.map(q=>({i:q.i,s:q.s||null,q:q.q})):(f?[{i:f.id,s:(subsOf(f)[0]||{}).id||null,q:1}]:[])};render();return;}
   if(a==='pladd'){const E=view.planEdit;if(!E)return;const f=S.items[0];if(f&&E.parts.length<30)E.parts.push({i:f.id,s:(subsOf(f)[0]||{}).id||null,q:1});render();return;}
   if(a==='pldel'){const E=view.planEdit;if(!E)return;E.parts.splice(Number(t.dataset.i),1);render();return;}
