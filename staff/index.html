@@ -220,7 +220,7 @@ function sanitizeState(D){
   out.items=(Array.isArray(D.items)?D.items:[]).filter(it=>it&&typeof it==='object').slice(0,60).map(it=>{
     const id=cleanId(it.id);idMap[String(it.id)]=id;const sm={};subMap[id]=sm;
     const c=it.cut&&typeof it.cut==='object'?it.cut:{},g=it.goal&&typeof it.goal==='object'?it.goal:{};
-    return{id,name:cStr(it.name),unit:cStr(it.unit,10),pt:cNumB(it.pt),
+    return{id,name:cStr(it.name),unit:cStr(it.unit,10),pt:cNumB(it.pt),py:Math.min(1e7,Math.max(0,Math.round(cNum(it.py)||0))),
       subs:(Array.isArray(it.subs)?it.subs:[]).filter(x=>x&&typeof x==='object').slice(0,30).map(x=>{const sid=cleanId(x.id);sm[String(x.id)]=sid;return{id:sid,name:cStr(x.name),pt:cNumB(x.pt),cut:!!x.cut};}),
       cut:{fixed:c.fixed===undefined?true:!!c.fixed,value:cNumB(c.value),mode:c.mode==='yen'?'yen':'cnt'},
       goal:{fixed:!!g.fixed,value:cNumB(g.value)}};});
@@ -280,6 +280,9 @@ let lastAct=null,lastQty=1,lastSub=null;
 const ptOf=it=>Number(it&&it.pt||0);
 const subsOf=it=>(it&&Array.isArray(it.subs))?it.subs:[];
 function logPt(it,r){const sb=subsOf(it).find(x=>x.id===r.s);return sb?Number(sb.pt||0):ptOf(it);}
+const pyOf=it=>Number(it&&it.py||0);
+// 1回の記録のポイント（「〇円ごとに〇pt」の項目は金額から）
+function recPts(it,r){const py=pyOf(it);if(py>0)return Math.floor(Number(r.y||0)/py)*logPt(it,r);return r.q*logPt(it,r);}
 const cutSet=it=>{const ids=subsOf(it).filter(x=>x.cut).map(x=>x.id);return ids.length?ids:null;};
 const cutNames=it=>cutSet(it)?subsOf(it).filter(x=>x.cut).map(x=>x.name||'種類').join('・'):'';
 const isYen=(it,k)=>k==='cut'&&it&&it.cut&&it.cut.mode==='yen';
@@ -287,14 +290,14 @@ const uOf=(it,k)=>isYen(it,k)?'円':esc(it.unit||'');
 function logName(it,r){const sb=subsOf(it).find(x=>x.id===r.s);return esc(it.name)+(sb?`（${esc(sb.name||'種類')}）`:'');}
 if(S.ptCut===undefined)S.ptCut=600;
 function ptCutOf(){return S.ptCut===''||S.ptCut==null?null:Number(S.ptCut);}
-function monthPts(ym,before){const m=monthOf(ym);let t=0;for(const k in (m.logs||{})){if(before&&k>=before)continue;for(const r of m.logs[k]){const it=S.items.find(x=>x.id===r.i);if(it)t+=r.q*logPt(it,r);}}return t;}
+function monthPts(ym,before){const m=monthOf(ym);let t=0;for(const k in (m.logs||{})){if(before&&k>=before)continue;for(const r of m.logs[k]){const it=S.items.find(x=>x.id===r.i);if(it)t+=recPts(it,r);}}return t;}
 function logBlock(k){
   const ym=k.slice(0,7),m=monthOf(ym),L=(m.logs||{})[k]||[];
   const[,mm,dd]=k.split('-');const isToday=k===todayKey,ttl=isToday?'今日の成果':Number(mm)+'月'+Number(dd)+'日の成果';
   if(!S.items.length)return `<div class="card"><div class="iname">${ttl}</div><div class="sub" style="margin-top:6px">項目設定で項目（例：PayPayカード）と1件あたりのポイントを設定すると、ここで記録できます。</div><button class="btn ghost" data-tab="set">項目を設定する</button></div>`;
   let tot=0;
-  const rows=L.map(r=>{const it=S.items.find(x=>x.id===r.i);if(!it)return '';const pp=logPt(it,r),p=r.q*pp;tot+=p;
-    return `<div class="drow"><div><b>${logName(it,r)}</b> ${r.q}${esc(it.unit||'')}${r.y?`<span class="sub">（${fmt(r.y)}円）</span>`:''}</div><div class="flex"><span class="sub">${r.q}×${fmt(pp)}pt＝</span><b>${fmt(p)}pt</b><button class="mini" data-a="dellog" data-k="${k}" data-r="${r.id}">✕</button></div></div>`}).join('');
+  const rows=L.map(r=>{const it=S.items.find(x=>x.id===r.i);if(!it)return '';const pp=logPt(it,r),py=pyOf(it),p=recPts(it,r);tot+=p;
+    return `<div class="drow"><div><b>${logName(it,r)}</b> ${r.q}${esc(it.unit||'')}${r.y?`<span class="sub">（${fmt(r.y)}円）</span>`:''}</div><div class="flex"><span class="sub">${py>0?`${fmt(Math.floor(Number(r.y||0)/py))}×${fmt(pp)}pt＝`:`${r.q}×${fmt(pp)}pt＝`}</span><b>${fmt(p)}pt</b><button class="mini" data-a="dellog" data-k="${k}" data-r="${r.id}">✕</button></div></div>`}).join('');
   const sel=S.items.some(a=>a.id===lastAct)?lastAct:S.items[0].id;
   return `<div class="card">
     <div class="between" style="align-items:center"><div class="iname">${ttl}</div><div style="text-align:right"><div class="big" style="font-size:26px;color:var(--acc)">${fmt(tot)}<small>pt</small></div></div></div>
@@ -302,7 +305,7 @@ function logBlock(k){
     <div class="flex" style="margin-top:10px;flex-wrap:wrap">
       <select id="la" class="sel" style="flex:2">${S.items.map(a=>`<option value="${a.id}" ${a.id===sel?'selected':''}>${esc(a.name||'名前なし')}</option>`).join('')}</select>
       ${(()=>{const it=S.items.find(x=>x.id===sel),sb=subsOf(it);if(!sb.length)return '';const ss=sb.some(x=>x.id===lastSub)?lastSub:sb[0].id;return `<select id="ls" class="sel" style="flex:2">${sb.map(x=>`<option value="${x.id}" ${x.id===ss?'selected':''}>${esc(x.name||'種類')}</option>`).join('')}</select>`;})()}
-      ${isYen(S.items.find(x=>x.id===sel),'cut')?`<input id="ly" class="sel" type="number" inputmode="numeric" placeholder="金額（円）" style="flex:2;width:0">`:''}
+      ${(isYen(S.items.find(x=>x.id===sel),'cut')||pyOf(S.items.find(x=>x.id===sel))>0)?`<input id="ly" class="sel" type="number" inputmode="numeric" placeholder="金額（円）" style="flex:2;width:0">`:''}
       <select id="lq" class="sel" style="flex:1">${Array.from({length:10},(_,i)=>`<option value="${i+1}" ${i+1===lastQty?'selected':''}>${i+1}</option>`).join('')}</select>
       <button class="mini" data-a="addlog" data-k="${k}" style="height:44px;padding:0 14px;background:var(--acc);color:#fff;border:0;font-weight:700">追加</button>
     </div>
@@ -321,7 +324,8 @@ function ptLine(ym){
     <div class="ptbar"><i style="width:${Math.min(100,rate*100)}%;background:${done?'var(--ok)':'var(--bad)'}"></i></div>
     <div class="between sub"><span>${done?'<b style="color:var(--ok)">ポイント足切りクリア！</b>':`足切りまであと <b>${fmt(pc-tot)}pt</b>`}</span><span>${daily}</span></div></div>`;
 }
-function updPrev(){const it=S.items.find(x=>x.id===(document.getElementById('la')||{}).value),q=Number((document.getElementById('lq')||{}).value||1),e=document.getElementById('lprev');if(!it||!e)return;const r={s:(document.getElementById('ls')||{}).value},pp=logPt(it,r),sb=subsOf(it).find(x=>x.id===r.s);e.textContent=`${it.name}${sb?'（'+(sb.name||'種類')+'）':''} ${q}${it.unit||''} × ${fmt(pp)}pt ＝ ${fmt(q*pp)}pt（実績にも＋${q}）`;}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='ly')updPrev();});
+function updPrev(){const it=S.items.find(x=>x.id===(document.getElementById('la')||{}).value),q=Number((document.getElementById('lq')||{}).value||1),e=document.getElementById('lprev');if(!it||!e)return;const r={s:(document.getElementById('ls')||{}).value},pp=logPt(it,r),sb=subsOf(it).find(x=>x.id===r.s);if(pyOf(it)>0){const y=Number((document.getElementById('ly')||{}).value||0),n=Math.floor(y/pyOf(it));e.textContent=`${it.name}${sb?'（'+(sb.name||'種類')+'）':''}：${fmt(pyOf(it))}円ごとに${fmt(pp)}pt`+(y>0?` → ${fmt(y)}円で ${fmt(n*pp)}pt`:'（金額を入れてください）');return;}e.textContent=`${it.name}${sb?'（'+(sb.name||'種類')+'）':''} ${q}${it.unit||''} × ${fmt(pp)}pt ＝ ${fmt(q*pp)}pt（実績にも＋${q}）`;}
 function monthOf(ym){return S.months[ym]||{off:[],entries:{},t:{},_tmp:true};}
 function ensure(ym){const m=monthOf(ym);if(m._tmp){delete m._tmp;S.months[ym]=m;}m.t=m.t||{};return m;}
 function daysIn(ym){const[y,m]=ym.split('-').map(Number);return new Date(y,m,0).getDate();}
@@ -416,7 +420,7 @@ async function backupCopy(){
 }
 // ---- 設定の共有（項目・種類・ポイント・足切り）----
 function buildCfg(withGoal){
-  const items=S.items.map(it=>({id:it.id,name:it.name||'',unit:it.unit||'',pt:it.pt??'',subs:subsOf(it).map(x=>({id:x.id,name:x.name||'',pt:x.pt??'',cut:!!x.cut})),
+  const items=S.items.map(it=>({id:it.id,name:it.name||'',unit:it.unit||'',pt:it.pt??'',py:it.py||0,subs:subsOf(it).map(x=>({id:x.id,name:x.name||'',pt:x.pt??'',cut:!!x.cut})),
     cut:{fixed:!!it.cut.fixed,value:it.cut.fixed?it.cut.value:'',mode:it.cut.mode||'cnt'},goal:{fixed:!!it.goal.fixed,value:withGoal&&it.goal.fixed?it.goal.value:''}}));
   const t={};for(const ym in S.months){if(ym<curYM)continue;const mt=S.months[ym].t||{};for(const id in mt){const o={};if(mt[id].cut!==undefined&&mt[id].cut!=='')o.cut=mt[id].cut;if(withGoal&&mt[id].goal!==undefined&&mt[id].goal!=='')o.goal=mt[id].goal;if(Object.keys(o).length){(t[ym]=t[ym]||{})[id]=o;}}}
   return{v:1,kind:'cfg',from:S.me.name||'',withGoal:!!withGoal,ptCut:S.ptCut??'',items,t};
@@ -437,7 +441,7 @@ function applyCfg(c,noSave){
   S.items=c.items.map(x=>{const ex=byName[x.name];const id=ex?ex.id:x.id;idMap[x.id]=id;
     const subs=x.subs.map(sb=>{const es=ex&&subsOf(ex).find(v=>v.name===sb.name);return{id:es?es.id:sb.id,name:sb.name,pt:sb.pt,cut:sb.cut};});
     const goal=c.withGoal?x.goal:(ex&&ex.goal?ex.goal:{fixed:x.goal.fixed,value:''});
-    return{id,name:x.name,unit:x.unit,pt:x.pt,subs,cut:x.cut,goal};});
+    return{id,name:x.name,unit:x.unit,pt:x.pt,py:x.py||0,subs,cut:x.cut,goal};});
   S.ptCut=c.ptCut;
   for(const ym in (c.t||{})){const m=ensure(ym);for(const oid in c.t[ym]){const id=idMap[oid]||oid;m.t[id]=Object.assign(m.t[id]||{},c.t[ym][oid]);}}
   S=sanitizeState(S);
@@ -524,7 +528,7 @@ function omrResult(res){
 // ---- データをファイルで共有（Excel / CSV）----
 function exportTables(ym){
   const m=monthOf(ym),n=daysIn(ym),logs=m.logs||{};
-  const ptOfItem=id=>{let t=0;for(const k in logs)for(const r of logs[k])if(r.i===id){const it=S.items.find(x=>x.id===id);if(it)t+=r.q*logPt(it,r);}return t;};
+  const ptOfItem=id=>{let t=0;for(const k in logs)for(const r of logs[k])if(r.i===id){const it=S.items.find(x=>x.id===id);if(it)t+=recPts(it,r);}return t;};
   const subQ=(id,sid)=>{let q=0;for(const k in logs)for(const r of logs[k])if(r.i===id&&r.s===sid)q+=r.q;return q;};
   const pct=v=>v==null?'':Math.round(v*1000)/10+'%';
   const sum=[['項目','種類','単位','実績','足切り','足切り達成率','個人目標','個人目標達成率','ポイント']];
@@ -536,11 +540,11 @@ function exportTables(ym){
   sum.push(['出勤日数','','日',n-m.off.length,'','','','','']);
   const cols=[];S.items.forEach(it=>{cols.push({h:it.name||'名前なし',f:k=>Number((m.entries[k]||{})[it.id]||0)});subsOf(it).forEach(x=>cols.push({h:(it.name||'')+'（'+(x.name||'種類')+'）',f:k=>(logs[k]||[]).filter(r=>r.i===it.id&&r.s===x.id).reduce((a,r)=>a+r.q,0)}));});
   const day=[['日付','曜日','休み',...cols.map(c=>c.h),'ポイント']];
-  for(let d=1;d<=n;d++){const k=dkey(ym,d);let p=0;(logs[k]||[]).forEach(r=>{const it=S.items.find(x=>x.id===r.i);if(it)p+=r.q*logPt(it,r);});
+  for(let d=1;d<=n;d++){const k=dkey(ym,d);let p=0;(logs[k]||[]).forEach(r=>{const it=S.items.find(x=>x.id===r.i);if(it)p+=recPts(it,r);});
     day.push([k,'日月火水木金土'[dow(k)],m.off.includes(k)?'休':'',...cols.map(c=>c.f(k)),p]);}
   day.push(['合計','','',...cols.map(c=>{let t=0;for(let d=1;d<=n;d++)t+=c.f(dkey(ym,d));return t;}),tp]);
   const rec=[['日付','項目','種類','数','単位','ポイント','金額（円）']];
-  Object.keys(logs).sort().forEach(k=>logs[k].forEach(r=>{const it=S.items.find(x=>x.id===r.i);if(!it)return;const sb=subsOf(it).find(x=>x.id===r.s);rec.push([k,it.name,sb?sb.name:'',r.q,it.unit||'',r.q*logPt(it,r),r.y||'']);}));
+  Object.keys(logs).sort().forEach(k=>logs[k].forEach(r=>{const it=S.items.find(x=>x.id===r.i);if(!it)return;const sb=subsOf(it).find(x=>x.id===r.s);rec.push([k,it.name,sb?sb.name:'',r.q,it.unit||'',recPts(it,r),r.y||'']);}));
   const safe=v=>typeof v==='string'&&/^[=+\-@\t\r]/.test(v)?"'"+v:v;
   const fix=rows=>rows.map(r=>r.map(safe));
   return{sum:fix(sum),day:fix(day),rec:fix(rec)};
@@ -1149,7 +1153,7 @@ function toggleOffDay(k){const m=ensure(k.slice(0,7)),i=m.off.indexOf(k);if(i>=0
 function unitPtOf(it,flt){const all=subsOf(it);if(!all.length)return ptOf(it)||0;const sb=all.filter(x=>(!flt||x.cut)&&x.pt!==''&&x.pt!=null);return sb.length?sb.reduce((a,x)=>a+Number(x.pt||0),0)/sb.length:0;}
 const planOf=(m,k)=>(m.plan||{})[k]||null;
 function planPt(p){return p.reduce((a,q)=>{const x=partInfo(q);return a+(x?x.total:0);},0);}
-function dayPts(m,k){let t=0;for(const r of ((m.logs||{})[k]||[])){const it=S.items.find(x=>x.id===r.i);if(it)t+=r.q*logPt(it,r);}return t;}
+function dayPts(m,k){let t=0;for(const r of ((m.logs||{})[k]||[])){const it=S.items.find(x=>x.id===r.i);if(it)t+=recPts(it,r);}return t;}
 function planInfo(ym){
   if(ym<curYM)return null;const m=monthOf(ym),n=daysIn(ym),start=ym===curYM?todayKey:dkey(ym,1);
   const days=[];for(let d=1;d<=n;d++){const k=dkey(ym,d);if(k>=start&&!m.off.includes(k))days.push(k);}
@@ -1234,7 +1238,7 @@ function setView(ym,m){
   if(!S.items.length)h+=`<div class="empty">項目がありません</div>`;
   S.items.forEach((it,i)=>{
     const sm=KINDS.map(([k,l])=>{const v=tval(ym,it,k);return v===null?'':`${l} ${fmt(v)}${uOf(it,k)}`}).filter(Boolean).join('・')||'目標未設定';
-    const ptS=subsOf(it).length?'・'+subsOf(it).map(x=>`${esc(x.name||'種類')}${x.cut?'(足切り)':''} ${fmt(Number(x.pt||0))}pt`).join('／'):(it.pt===''||it.pt==null?'':`・1${esc(it.unit||'件')} ${fmt(Number(it.pt))}pt`);
+    const ptS=subsOf(it).length?'・'+subsOf(it).map(x=>`${esc(x.name||'種類')}${x.cut?'(足切り)':''} ${fmt(Number(x.pt||0))}pt`).join('／'):(it.pt===''||it.pt==null?'':pyOf(it)>0?`・${fmt(pyOf(it))}円ごと ${fmt(Number(it.pt))}pt`:`・1${esc(it.unit||'件')} ${fmt(Number(it.pt))}pt`);
     h+=`<button class="ihead" data-a="toggle" data-id="${it.id}"><span><b>${esc(it.name||'名前なし')}</b><span class="sub">${sm}${ptS}</span></span><span class="chev">${openId===it.id?'閉じる ▲':'設定 ▼'}</span></button>`;
     if(openId!==it.id)return;
     h+=`<div class="ibody">
@@ -1247,7 +1251,10 @@ function setView(ym,m){
     }
     const sbs=subsOf(it);
     h+=`<div class="field"><label>ポイント（今日の成果で使います）</label>`;
-    if(!sbs.length)h+=`<div class="flex"><span class="sub" style="white-space:nowrap">1${esc(it.unit||'件')}につき</span><input type="number" inputmode="decimal" value="${it.pt??''}" data-a="ipt" data-id="${it.id}" placeholder="0"><span class="sub">pt</span></div>`;
+    const pyM=pyOf(it)>0;
+    h+=`<div class="seg segb" style="margin:2px 0 8px"><button class="${pyM?'':'on'}" data-a="pymode" data-v="0" data-id="${it.id}">数ごと</button><button class="${pyM?'on':''}" data-a="pymode" data-v="1" data-id="${it.id}">金額ごと</button></div>`;
+    if(pyM)h+=`<div class="flex"><input type="number" inputmode="numeric" value="${it.py||''}" data-a="ipy" data-id="${it.id}" placeholder="1000" style="flex:1.3"><span class="sub" style="white-space:nowrap">円ごとに</span>${sbs.length?'':`<input type="number" inputmode="decimal" value="${it.pt??''}" data-a="ipt" data-id="${it.id}" placeholder="0" style="flex:1"><span class="sub">pt</span>`}</div><div class="sub" style="margin-top:4px">例：1000円ごとに1pt → 3,500円で3pt。「今日の成果」で追加するときに金額を入れます。${sbs.length?'種類ごとのポイントは下で決めます。':''}</div>`;
+    if(!sbs.length){if(!pyM)h+=`<div class="flex"><span class="sub" style="white-space:nowrap">1${esc(it.unit||'件')}につき</span><input type="number" inputmode="decimal" value="${it.pt??''}" data-a="ipt" data-id="${it.id}" placeholder="0"><span class="sub">pt</span></div>`;}
     else{h+=`<div class="sub" style="margin-bottom:4px">種類ごとに1${esc(it.unit||'件')}あたりのポイントを決めます。<b>「足切り」にチェックした種類だけ</b>足切りに数えます（チェックなしなら全部数えます）。</div>`;
       sbs.forEach(x=>{h+=`<div class="flex" style="margin-top:6px"><label class="ck"><input type="checkbox" data-a="scut" data-id="${it.id}" data-s="${x.id}" ${x.cut?'checked':''}><span>足切り</span></label><input value="${esc(x.name)}" data-a="sname" data-id="${it.id}" data-s="${x.id}" placeholder="例：端末あり" style="flex:2"><input type="number" inputmode="decimal" value="${x.pt??''}" data-a="spt" data-id="${it.id}" data-s="${x.id}" placeholder="0" style="flex:1"><span class="sub">pt</span><button class="mini" data-a="sdel" data-id="${it.id}" data-s="${x.id}" style="color:var(--bad)">${delAsk===x.id?'削除':'✕'}</button></div>`;});}
     h+=`<button class="mini" data-a="sadd" data-id="${it.id}" style="margin-top:8px;padding:0 12px;height:36px;color:var(--acc);font-weight:700">＋ 種類を追加（例：端末あり／端末なし）</button></div>`;
@@ -1344,7 +1351,7 @@ function ptsView(){
 // ---- 自分セット：よくある手続きを項目のまとまりにして、1手続きで何ポイントか見える化 ----
 const SEG=['#2563eb','#f59e0b','#10b981','#ef4444','#8b5cf6','#06b6d4','#ec4899','#84cc16','#f97316','#64748b'];
 function partInfo(q){const it=S.items.find(x=>x.id===q.i);if(!it)return null;const sb=q.s?subsOf(it).find(x=>x.id===q.s):null;
-  const pt=sb?Number(sb.pt||0):ptOf(it);return{it,sb,label:(it.name||'名前なし')+(sb?'（'+(sb.name||'種類')+'）':''),unit:it.unit||'件',pt,q:q.q,total:pt*q.q,yen:isYen(it,'cut')};}
+  const pt=sb?Number(sb.pt||0):ptOf(it);return{it,sb,label:(it.name||'名前なし')+(sb?'（'+(sb.name||'種類')+'）':''),unit:pyOf(it)>0?'回（'+fmt(pyOf(it))+'円分）':(it.unit||'件'),pt,q:q.q,total:pt*q.q,yen:isYen(it,'cut')};}
 function setTotal(st){return (st.parts||[]).reduce((a,q)=>{const p=partInfo(q);return a+(p?p.total:0);},0);}
 function itemOptions(sel){const o=[];S.items.forEach(it=>{const sb=subsOf(it);if(sb.length)sb.forEach(x=>o.push([it.id+'|'+x.id,(it.name||'名前なし')+'（'+(x.name||'種類')+'）']));else o.push([it.id+'|',it.name||'名前なし']);});
   return o.map(([v,l])=>`<option value="${v}" ${v===sel?'selected':''}>${esc(l)}</option>`).join('');}
@@ -1445,6 +1452,7 @@ $app.addEventListener('click',e=>{
     setEntry(m,k,iid,Number((m.entries[k]||{})[iid]||0)+q);changed();render();return;}
   if(a==='dellog'){const k=t.dataset.k,m=ensure(k.slice(0,7)),L=(m.logs||{})[k]||[],i=L.findIndex(r=>r.id===t.dataset.r);if(i<0)return;const r=L[i];L.splice(i,1);if(!L.length)delete m.logs[k];
     setEntry(m,k,r.i,Math.max(0,Number((m.entries[k]||{})[r.i]||0)-r.q));changed();render();return;}
+  if(a==='pymode'){const it=findItem(id);if(!it)return;it.py=t.dataset.v==='1'?(it.py>0?it.py:1000):0;changed();render();return;}
   if(a==='cmode'){const it=findItem(id);if(!it)return;it.cut.mode=t.dataset.v;changed();render();return;}
   if(a==='sadd'){const it=findItem(id);if(!it)return;if(!Array.isArray(it.subs))it.subs=[];it.subs.push({id:uid(),name:'',pt:it.subs.length?'':(it.pt??'')});changed();render();return;}
   if(a==='sdel'){const it=findItem(id),sid=t.dataset.s;if(!it)return;if(delAsk===sid){it.subs=subsOf(it).filter(x=>x.id!==sid);delAsk=null;changed();}else delAsk=sid;render();return;}
@@ -1519,12 +1527,12 @@ $app.addEventListener('change',e=>{
   const m=ensure(view.ym);
   if(a==='setToday')setEntry(m,todayKey,id,t.value===''?'':Math.max(0,Number(t.value)));
   else if(a==='setDay')setEntry(m,view.sel,id,t.value===''?'':Math.max(0,Number(t.value)));
-  else{const it=findItem(id);if(!it)return;if(a==='iname')it.name=t.value;if(a==='iunit')it.unit=t.value;if(a==='ipt')it.pt=t.value===''?'':Number(t.value);
+  else{const it=findItem(id);if(!it)return;if(a==='iname')it.name=t.value;if(a==='iunit')it.unit=t.value;if(a==='ipt')it.pt=t.value===''?'':Number(t.value);if(a==='ipy')it.py=Math.max(0,Math.round(Number(t.value)||0));
     if(a==='scut'){const x=subsOf(it).find(v=>v.id===t.dataset.s);if(x)x.cut=t.checked;}
     if(a==='sname'||a==='spt'){const x=subsOf(it).find(v=>v.id===t.dataset.s);if(x){if(a==='sname')x.name=t.value;else x.pt=t.value===''?'':Number(t.value);}}
     if(a==='tval'){const k=t.dataset.k,v=t.value===''?'':Number(t.value);if(it[k].fixed)it[k].value=v;else{m.t[it.id]=m.t[it.id]||{};m.t[it.id][k]=v;}}}
   changed();
-  if(a==='setToday'||a==='setDay'||a==='tval'||a==='ipt'||a==='spt'||a==='sname'||a==='scut')render();
+  if(a==='setToday'||a==='setDay'||a==='tval'||a==='ipt'||a==='ipy'||a==='spt'||a==='sname'||a==='scut')render();
 });
 const _r=render;render=function(){_r();updPrev();};
 if(SHARED&&CUR&&S.pendingCfg){const c=S.pendingCfg;delete S.pendingCfg;applyCfg(c);}
