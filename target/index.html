@@ -1090,7 +1090,7 @@ function todayView(ym,m){
   let h='';
   const unset=S.items.filter(it=>KINDS.some(([k])=>it[k]&&!it[k].fixed&&tval(ym,it,k)===null));
   if(unset.length)h+=`<div class="notice">この月の目標がまだ入っていない項目があります（${unset.map(i=>esc(i.name||'名前なし')).join('、')}）。<button class="btn ghost" data-tab="set" style="height:38px;margin-top:6px">この月の目標を入れる</button></div>`;
-  if(isCur&&!m.off.includes(todayKey))h+=logBlock(todayKey);
+  if(isCur&&!m.off.includes(todayKey))h+=logBlock(todayKey)+(SETS_ON?todayGoal(ym,m):'');
   if(isCur&&m.off.includes(todayKey))h+=`<div class="notice">今日は休みに設定されています。目標は次の出勤日からの残り日数で計算しています。</div>`;
   for(const it of S.items){
     const r=calc(ym,it),u=esc(it.unit||''),g=r.t.goal,c=r.t.cut,main_=g||c,cu=uOf(it,'cut'),mu=main_&&main_.yen?'円':u;
@@ -1158,11 +1158,31 @@ function planInfo(ym){
     let rem=Math.max(0,o.T-(ym===curYM?o.tot-o.now:0));const cs=cutSet(it)||[];
     for(const k of days){const p=planOf(m,k);if(p)for(const q of p)if(q.i===it.id&&(!o.flt||cs.includes(q.s)))rem-=q.q;}
     const per=autoN?Math.max(0,rem)/autoN:0;if(per<=0)continue;const up=unitPtOf(it,o.flt);
-    rows.push({label:(it.name||'名前なし')+(o.flt?'（'+cutNames(it)+'）':''),unit:it.unit||'件',q:per,pt:up,total:per*up,kind:r.t.goal?'目標':'足切り'});}
+    rows.push({it,flt:!!o.flt,label:(it.name||'名前なし')+(o.flt?'（'+cutNames(it)+'）':''),unit:it.unit||'件',q:per,pt:up,total:per*up,kind:r.t.goal?'目標':'足切り'});}
   return{rows,pt:rows.reduce((a,x)=>a+x.total,0),days};}
 function dayExp(m,k,PI){if(m.off.includes(k))return null;if(k<todayKey){const v=dayPts(m,k);return v?{kind:'done',pt:v}:null;}
   const p=planOf(m,k);if(p)return{kind:'plan',pt:planPt(p)};return PI&&PI.pt>0?{kind:'auto',pt:PI.pt}:null;}
 const f1=n=>(Math.round(n*10)/10).toLocaleString('ja-JP');
+function todayGoal(ym,m){
+  const k=todayKey,PI=planInfo(ym),p=planOf(m,k),E=view.planEdit&&view.planEdit.k===k?view.planEdit:null,logs=(m.logs||{})[k]||[],got=dayPts(m,k);
+  const doneOf=(i,s,subs)=>logs.reduce((a,r)=>a+(r.i===i&&(s?r.s===s:!subs||subs.includes(r.s))?r.q:0),0);
+  if(E)return `<div class="card"><div class="between"><div class="iname">今日の目標を入力</div><b class="dpt" style="color:#7c3aed">${fmt(planPt(E.parts))}<small> pt</small></b></div><div class="dexp" style="border:0;margin-top:0;padding-top:4px">
+      ${E.parts.map((q,i)=>`<div class="flex" style="gap:6px;margin-top:6px"><select data-a="plpart" data-i="${i}" style="flex:1;min-width:0">${itemOptions(q.i+'|'+(q.s||''))}</select><select data-a="plqty" data-i="${i}" style="width:58px">${Array.from({length:20},(_,n)=>`<option ${n+1===q.q?'selected':''}>${n+1}</option>`).join('')}</select><button class="mini" data-a="pldel" data-i="${i}" style="color:var(--bad)">✕</button></div>`).join('')}
+      <div class="flex" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="mini" data-a="pladd" style="padding:0 10px">＋ 項目</button>${(S.sets||[]).map(st=>`<button class="mini" data-a="plset" data-id="${st.id}" style="padding:0 10px">📦 ${esc(st.name||'セット')}</button>`).join('')}</div>
+      <div class="flex" style="gap:8px;margin-top:10px"><button class="btn ghost sm" data-a="plcancel">やめる</button><button class="btn sm" data-a="plsave">保存</button></div></div></div>`;
+  let goal,rows,tag;
+  if(p){goal=planPt(p);tag='<span class="tagm">自分で入れた目標</span>';
+    rows=p.map(q=>{const x=partInfo(q);if(!x)return null;return{label:x.label,unit:x.unit,need:q.q,done:doneOf(q.i,q.s||null)};}).filter(Boolean);}
+  else{goal=PI?PI.pt:0;tag='<span class="taga">自動の目安</span>';
+    rows=(PI?PI.rows:[]).map(x=>({label:x.label,unit:x.unit,need:x.q,done:doneOf(x.it.id,null,x.flt?(cutSet(x.it)||[]):null),auto:1}));}
+  const pc=goal>0?Math.min(100,Math.round(got/goal*100)):0,ok=goal>0&&Math.round(got)>=Math.round(goal);
+  return `<div class="card"><div class="between" style="align-items:flex-start"><div><div class="iname">今日の目標</div>${tag}</div>
+      <div style="text-align:right"><b class="dpt" style="color:${ok?'var(--ok)':'var(--ink)'}">${fmt(Math.round(got))}</b><span class="sub"> / ${fmt(Math.round(goal))}pt</span></div></div>
+    <div class="bar" style="margin-top:8px"><i style="width:${pc}%;background:${ok?'var(--ok)':'var(--acc)'}"></i></div>
+    <div class="sub" style="margin-top:4px">${ok?'🎉 今日の目標達成！':goal>0?`あと <b style="color:var(--ink)">${fmt(Math.max(0,Math.round(goal)-Math.round(got)))}pt</b>`:'目標・足切りが残っている項目はありません'}</div>
+    ${rows.length?`<div style="margin-top:6px">${rows.map(x=>{const fin=x.done>=x.need-1e-9;return `<div class="drow"><div>${fin?'✅ ':''}${esc(x.label)}</div><div class="sub"><b style="color:${fin?'var(--ok)':'var(--ink)'}">${fmt(x.done)}</b> / ${x.auto?f1(x.need):x.need}${esc(x.unit)}</div></div>`;}).join('')}</div>`:''}
+    <div class="flex" style="gap:6px;margin-top:10px">${p?`<button class="btn ghost sm" data-a="plauto" data-k="${k}">自動に戻す</button><button class="btn ghost sm" data-a="plcopy" data-k="${k}">📋 コピー</button>`:''}<button class="btn sm" data-a="pledit" data-k="${k}">${p?'直す':'今日の目標を自分で入れる'}</button></div></div>`;
+}
 function dayPanel(ym,k,m,PI){
   const off=m.off.includes(k),[,mm,dd]=k.split('-'),w='日月火水木金土'[dow(k)];
   let h=`<div class="dpan"><div class="between" style="align-items:center"><b class="dttl">${Number(mm)}/${Number(dd)}（${w}）${k===todayKey?'<span class="sub"> 今日</span>':''}</b>
@@ -1465,7 +1485,7 @@ $app.addEventListener('click',e=>{
   if(a==='bkrestore'){backupRestore();return;}
   if(a==='toggle'){openId=openId===id?null:id;delAsk=null;render();return;}
   if(a==='offmode'){view.offMode=!view.offMode;render();return;}
-  if(a==='plcopy'){const p=planOf(monthOf(view.sel.slice(0,7)),view.sel);if(!p)return;view.clip=p.map(q=>Object.assign({},q));view.pasteMode=true;view.planEdit=null;render();return;}
+  if(a==='plcopy'){const k=t.dataset.k||view.sel,p=planOf(monthOf(k.slice(0,7)),k);if(!p)return;if(t.dataset.k){view.tab='cal';view.ym=k.slice(0,7);view.sel=k;}view.clip=p.map(q=>Object.assign({},q));view.pasteMode=true;view.planEdit=null;render();return;}
   if(a==='pasteend'){view.pasteMode=false;render();return;}
   if(a==='pick'&&view.pasteMode&&view.clip){const k=t.dataset.k,m=ensure(k.slice(0,7));
     if(k<todayKey||m.off.includes(k)){setMsg(k<todayKey?'過ぎた日には貼り付けできません':'休みの日には貼り付けできません');return;}
@@ -1474,13 +1494,13 @@ $app.addEventListener('click',e=>{
   if(a==='pick'){if(view.offMode){toggleOffDay(t.dataset.k);render();return;}view.sel=t.dataset.k;view.planEdit=null;render();return;}
   if(a==='toggleOff'){toggleOffDay(view.sel);render();return;}
   if(a==='dayoff'){const k=view.sel,want=t.dataset.v==='1',m=monthOf(k.slice(0,7));if(m.off.includes(k)!==want){toggleOffDay(k);view.planEdit=null;}render();return;}
-  if(a==='pledit'){const k=view.sel,p=planOf(monthOf(k.slice(0,7)),k);const f=S.items[0];view.planEdit={k,parts:p?p.map(q=>({i:q.i,s:q.s||null,q:q.q})):(f?[{i:f.id,s:(subsOf(f)[0]||{}).id||null,q:1}]:[])};render();return;}
+  if(a==='pledit'){const k=t.dataset.k||view.sel,p=planOf(monthOf(k.slice(0,7)),k);const f=S.items[0];view.planEdit={k,parts:p?p.map(q=>({i:q.i,s:q.s||null,q:q.q})):(f?[{i:f.id,s:(subsOf(f)[0]||{}).id||null,q:1}]:[])};render();return;}
   if(a==='pladd'){const E=view.planEdit;if(!E)return;const f=S.items[0];if(f&&E.parts.length<30)E.parts.push({i:f.id,s:(subsOf(f)[0]||{}).id||null,q:1});render();return;}
   if(a==='pldel'){const E=view.planEdit;if(!E)return;E.parts.splice(Number(t.dataset.i),1);render();return;}
   if(a==='plset'){const E=view.planEdit;if(!E)return;const st=(S.sets||[]).find(x=>x.id===t.dataset.id);if(!st)return;for(const q of st.parts){const ex=E.parts.find(z=>z.i===q.i&&(z.s||null)===(q.s||null));if(ex)ex.q=Math.min(99,ex.q+q.q);else if(E.parts.length<30)E.parts.push({i:q.i,s:q.s||null,q:q.q});}render();return;}
   if(a==='plcancel'){view.planEdit=null;render();return;}
   if(a==='plsave'){const E=view.planEdit;if(!E)return;const m=ensure(E.k.slice(0,7));m.plan=m.plan||{};const ps=E.parts.filter(q=>q.i&&q.q>0).map(q=>{const r={i:q.i,q:q.q};if(q.s)r.s=q.s;return r;});if(ps.length)m.plan[E.k]=ps;else delete m.plan[E.k];view.planEdit=null;changed();render();return;}
-  if(a==='plauto'){const m=ensure(view.sel.slice(0,7));if(m.plan)delete m.plan[view.sel];changed();render();return;}
+  if(a==='plauto'){const k=t.dataset.k||view.sel,m=ensure(k.slice(0,7));if(m.plan)delete m.plan[k];changed();render();return;}
   if(a==='add'||a==='preset'){S.items.push({id:(openId=uid()),name:a==='preset'?t.dataset.n:'',unit:a==='preset'?t.dataset.u:'件',pt:'',cut:{fixed:true,value:''},goal:{fixed:false,value:''}});changed();render();return;}
   if(a==='fixed'){const it=findItem(id);if(!it)return;it[t.dataset.k].fixed=t.dataset.v==='1';changed();render();return;}
   if(a==='up'||a==='down'){const L=S.items;const i=L.findIndex(x=>x.id===id),j=a==='up'?i-1:i+1;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];changed();render();return;}
