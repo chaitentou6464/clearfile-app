@@ -6,55 +6,54 @@
 <title>訴求メリットノート</title>
 <link rel="manifest" href="manifest.webmanifest?v=1">
 <link rel="apple-touch-icon" href="apple-touch-icon-v1.png">
-<meta name="theme-color" content="#e60033">
+<meta name="theme-color" content="#ffffff">
 <style>
-:root{--bg:#f4f5f7;--card:#fff;--ink:#1f2430;--sub:#6b7280;--line:#e3e6ea;--acc:#e60033;--merit:#0a8f5a;--camp:#d97706;--warn:#c2410c}
-*{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;padding-bottom:90px}
-header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:12px 14px 10px}
-h1{margin:0 0 8px;font-size:18px}
+:root{--bg:#fff;--ink:#1a1a1a;--sub:#8a8a8a;--line:#ececec;--fill:#f6f6f6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink);font-size:16px;padding-bottom:90px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 16px 10px;padding-top:calc(14px + env(safe-area-inset-top))}
+h1{margin:0 0 10px;font-size:20px;font-weight:700}
 .row{display:flex;gap:8px;align-items:center}
-input,textarea,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;width:100%}
-textarea{resize:none;overflow:hidden;min-height:40px;line-height:1.5}
-button{font:inherit;border:none;border-radius:8px;padding:8px 12px;background:#eef0f3;color:var(--ink);cursor:pointer;white-space:nowrap}
-button.pri{background:var(--acc);color:#fff}
-button.sm{padding:4px 9px;font-size:13px}
-button.del{background:none;color:#9aa1ab;padding:4px 6px}
-main{padding:12px}
-.cat{background:var(--card);border-radius:12px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.05);overflow:hidden}
-.cat>summary,.item>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px}
+input,textarea{font:inherit;color:inherit;border:none;border-radius:8px;padding:9px 11px;background:var(--fill);width:100%;outline:none}
+input:focus,textarea:focus{background:#efefef}
+textarea{resize:none;overflow:hidden;min-height:42px;line-height:1.6}
+::placeholder{color:#b5b5b5}
+button{font:inherit;border:none;border-radius:8px;padding:9px 12px;background:var(--fill);color:var(--ink);cursor:pointer;white-space:nowrap}
+button.pri{background:var(--ink);color:#fff}
+button.sm{padding:5px 10px;font-size:13px}
+button.txt{background:none;color:var(--sub);font-size:13px;padding:6px 0}
+main{padding:0 16px}
+.cat{border-bottom:1px solid var(--line)}
+.cat>summary,.item>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px}
 summary::-webkit-details-marker{display:none}
-.cat>summary{padding:13px 14px;font-weight:700;font-size:16px}
-.arrow{transition:transform .2s;color:var(--sub);font-size:12px}
+.cat>summary{padding:16px 0;font-weight:700;font-size:17px}
+.arrow{transition:transform .2s;color:#c4c4c4;font-size:10px;width:10px}
 details[open]>summary .arrow{transform:rotate(90deg)}
-.ttl{flex:1;min-width:0}
-.ttl input{border:none;padding:2px 0;font-weight:inherit;font-size:inherit;background:transparent}
-.cnt{font-size:12px;color:var(--sub);font-weight:400}
-.cat-body{padding:0 10px 10px}
-.item{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#fafbfc}
-.item>summary{padding:10px 12px;font-weight:600}
-.item-body{padding:0 12px 12px}
-.sec{margin-top:10px}
-.sec-h{font-size:13px;font-weight:700;margin-bottom:5px;display:flex;align-items:center;gap:6px}
-.sec-h.m{color:var(--merit)}.sec-h.c{color:var(--camp)}.sec-h.w{color:var(--warn)}
+.ttl{flex:1}
+.ttl input{background:transparent;padding:2px 0;font-weight:inherit;font-size:inherit;border-radius:0}
+.cnt{font-size:13px;color:var(--sub);font-weight:400}
+.cat-body{padding:0 0 12px 20px}
+.item{border-top:1px solid var(--line)}
+.item>summary{padding:13px 0;font-weight:600}
+.item-body{padding:0 0 14px 20px}
+.sec{margin-top:12px}
+.sec-h{font-size:12px;color:var(--sub);margin-bottom:6px;display:flex;align-items:center}
 .sec-h .sp{flex:1}
-.camp{border-left:3px solid var(--camp);background:#fff;border-radius:6px;padding:8px;margin-bottom:6px}
-.camp .row{margin-bottom:5px}
-.camp .end{font-size:12px;color:var(--sub);margin-top:3px}
-.camp.over{opacity:.55}
-.camp.over .end{color:var(--acc)}
-.add-line{width:100%;margin-top:4px;background:none;border:1px dashed var(--line);color:var(--sub)}
-.empty{text-align:center;color:var(--sub);padding:40px 10px}
-.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;z-index:5}
-.bar button{flex:1}
-mark{background:#fff3a3;padding:0}
+.camp{margin-bottom:10px;display:grid;gap:6px}
+.camp.over{opacity:.45}
+.camp .end{font-size:12px;color:var(--sub)}
+.foot{display:flex;justify-content:flex-end}
+.add-line{width:100%;margin-top:10px;background:none;color:var(--sub);text-align:left;padding:8px 0}
+.empty{text-align:center;color:var(--sub);padding:48px 10px;line-height:1.8}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;z-index:5}
+.bar #addCat{flex:1}
 .hide{display:none!important}
-.menu{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;z-index:10}
-.menu .pane{background:#fff;width:100%;border-radius:14px 14px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+.menu{position:fixed;inset:0;background:rgba(0,0,0,.3);display:flex;align-items:flex-end;z-index:10}
+.menu .pane{background:#fff;width:100%;border-radius:14px 14px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom))}
 .menu .pane textarea{margin-bottom:8px;font-size:12px}
-.menu .pane button{width:100%;margin-bottom:8px;padding:12px}
-.note{font-size:12px;color:var(--sub);margin:4px 0 10px}
-.toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;opacity:0;transition:opacity .3s;z-index:20;pointer-events:none}
+.menu .pane button{width:100%;margin-bottom:8px;padding:13px}
+.note{font-size:13px;color:var(--sub);margin:0 0 12px;line-height:1.6}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;opacity:0;transition:opacity .3s;z-index:20;pointer-events:none}
 .toast.on{opacity:1}
 </style>
 </head>
@@ -62,21 +61,21 @@ mark{background:#fff3a3;padding:0}
 <header>
   <h1>訴求メリットノート</h1>
   <div class="row">
-    <input id="q" type="search" placeholder="🔍 検索（例：ゴールド、ポイント）">
+    <input id="q" type="search" placeholder="検索">
     <button id="openAll" class="sm">全開</button>
   </div>
 </header>
 <main id="list"></main>
 <div class="bar">
   <button class="pri" id="addCat">＋ 大項目を追加</button>
-  <button id="more">⋯ その他</button>
+  <button id="more">⋯</button>
 </div>
 <div class="menu hide" id="menu"><div class="pane">
   <p class="note">データはこのスマホのブラウザ内に保存されます。機種変更やブラウザのデータ削除に備えて、ときどきバックアップしてください。</p>
-  <button id="exp">📋 バックアップをコピー</button>
+  <button id="exp">バックアップをコピー</button>
   <textarea id="bk" class="hide" rows="4" placeholder="ここにバックアップの文字を貼り付け"></textarea>
-  <button id="imp">📥 貼り付けて復元</button>
-  <button id="imp2">📁 ファイルから復元</button>
+  <button id="imp">貼り付けて復元</button>
+  <button id="imp2">ファイルから復元</button>
   <button id="close">閉じる</button>
   <input type="file" id="file" accept=".json,.txt,application/json,text/plain" class="hide">
 </div></div>
@@ -117,10 +116,11 @@ function render(){
     if(q&&!items.length&&!c.name.toLowerCase().includes(q))return'';
     const shown=q?items:c.items;
     return `<details class="cat" data-c="${c.id}" ${c.open||q?'open':''}>
-      <summary><span class="arrow">▶</span><span class="ttl"><input value="${esc(c.name)}" data-f="cname" placeholder="大項目名（例：PayPayカード）"></span><span class="cnt">${c.items.length}件</span><button class="del" data-a="delCat">🗑</button></summary>
+      <summary><span class="arrow">▶</span><span class="ttl"><input value="${esc(c.name)}" data-f="cname" placeholder="大項目名（例：PayPayカード）"></span><span class="cnt">${c.items.length}</span></summary>
       <div class="cat-body">
         ${shown.map(it=>itemHTML(c,it,q)).join('')}
-        <button class="add-line" data-a="addItem">＋ 種類を追加（例：ゴールド）</button>
+        <button class="add-line" data-a="addItem">＋ 種類を追加</button>
+        <div class="foot"><button class="txt" data-a="delCat">この大項目を削除</button></div>
       </div></details>`;
   }).join('')||'<div class="empty">見つかりませんでした</div>';
   list.querySelectorAll('textarea').forEach(grow);
@@ -132,21 +132,21 @@ function match(c,it,q){
 function itemHTML(c,it,q){
   const t=today();
   return `<details class="item" data-i="${it.id}" ${it.open||q?'open':''}>
-    <summary><span class="arrow">▶</span><span class="ttl"><input value="${esc(it.name)}" data-f="iname" placeholder="種類名（例：ゴールド）"></span><span class="cnt">CP ${it.camps.length}</span><button class="del" data-a="delItem">🗑</button></summary>
+    <summary><span class="arrow">▶</span><span class="ttl"><input value="${esc(it.name)}" data-f="iname" placeholder="種類名（例：ゴールド）"></span></summary>
     <div class="item-body">
-      <div class="sec"><div class="sec-h m">✅ メリット</div>
-        <textarea data-f="merit" placeholder="例：ポイント還元率、年会費、特典など">${esc(it.merit)}</textarea></div>
-      <div class="sec"><div class="sec-h c">🎁 キャンペーン<span class="sp"></span><button class="sm" data-a="addCamp">＋追加</button></div>
-        ${it.camps.length?'':'<div class="cnt">キャンペーンはまだありません</div>'}
+      <div class="sec"><div class="sec-h">メリット</div>
+        <textarea data-f="merit" placeholder="還元率・年会費・特典など">${esc(it.merit)}</textarea></div>
+      <div class="sec"><div class="sec-h">キャンペーン<span class="sp"></span><button class="sm" data-a="addCamp">＋ 追加</button></div>
         ${it.camps.map(x=>`<div class="camp ${x.end&&x.end<t?'over':''}" data-x="${x.id}">
-          <div class="row"><input value="${esc(x.title)}" data-f="ctitle" placeholder="キャンペーン名"><button class="del" data-a="delCamp">✕</button></div>
-          <textarea data-f="cbody" placeholder="内容・条件・特典">${esc(x.body)}</textarea>
-          <div class="row" style="margin-top:5px"><span class="cnt" style="white-space:nowrap">終了日</span><input type="date" value="${esc(x.end)}" data-f="cend"></div>
-          ${x.end&&x.end<t?'<div class="end">⚠ 終了しています</div>':''}
+          <input value="${esc(x.title)}" data-f="ctitle" placeholder="キャンペーン名">
+          <textarea data-f="cbody" placeholder="内容・条件">${esc(x.body)}</textarea>
+          <div class="row"><span class="cnt">終了日</span><input type="date" value="${esc(x.end)}" data-f="cend" style="flex:1"><button class="txt" data-a="delCamp">削除</button></div>
+          ${x.end&&x.end<t?'<div class="end">終了しています</div>':''}
         </div>`).join('')}
       </div>
-      <div class="sec"><div class="sec-h w">⚠️ 注意点</div>
-        <textarea data-f="warn" placeholder="例：審査、適用条件、対象外になるケースなど">${esc(it.warn)}</textarea></div>
+      <div class="sec"><div class="sec-h">注意点</div>
+        <textarea data-f="warn" placeholder="審査・適用条件・対象外になるケースなど">${esc(it.warn)}</textarea></div>
+      <div class="foot"><button class="txt" data-a="delItem">この種類を削除</button></div>
     </div></details>`;
 }
 function ctx(el){
