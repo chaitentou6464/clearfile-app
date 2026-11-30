@@ -46,7 +46,7 @@ details[open]>summary .arrow{transform:rotate(90deg)}
 .add-line{width:100%;margin-top:10px;background:none;color:var(--sub);text-align:left;padding:8px 0}
 .empty{text-align:center;color:var(--sub);padding:48px 10px;line-height:1.8}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;z-index:5}
-.bar #addCat{flex:1}
+.bar #addItem{flex:1}
 .hide{display:none!important}
 .menu{position:fixed;inset:0;background:rgba(0,0,0,.3);display:flex;align-items:flex-end;z-index:10}
 .menu .pane{background:#fff;width:100%;border-radius:14px 14px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom))}
@@ -55,21 +55,40 @@ details[open]>summary .arrow{transform:rotate(90deg)}
 .note{font-size:13px;color:var(--sub);margin:0 0 12px;line-height:1.6}
 .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;opacity:0;transition:opacity .3s;z-index:20;pointer-events:none}
 .toast.on{opacity:1}
+select{font:inherit;font-size:18px;font-weight:700;color:var(--ink);border:none;border-radius:10px;padding:11px 36px 11px 12px;width:100%;background:var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 14px center;-webkit-appearance:none;appearance:none;outline:none}
+header .row+.row{margin-top:8px}
+.grp{font-size:12px;color:var(--sub);padding:16px 0 0}
+.pane h3{margin:0 0 12px;font-size:16px}
+.pane input{margin-bottom:10px}
 </style>
 </head>
 <body>
 <header>
   <h1>訴求メリットノート</h1>
   <div class="row">
-    <input id="q" type="search" placeholder="検索">
+    <select id="cat" aria-label="大項目"></select>
+    <button id="catMenu" aria-label="大項目の編集">⋯</button>
+  </div>
+  <div class="row">
+    <input id="q" type="search" placeholder="すべての項目から検索">
     <button id="openAll" class="sm">全開</button>
   </div>
 </header>
 <main id="list"></main>
 <div class="bar">
-  <button class="pri" id="addCat">＋ 大項目を追加</button>
-  <button id="more">⋯</button>
+  <button class="pri" id="addItem">＋ 種類を追加</button>
+  <button id="more" aria-label="バックアップ">⋯</button>
 </div>
+
+<div class="menu hide" id="cm"><div class="pane">
+  <h3 id="cmTitle"></h3>
+  <button id="cmAdd">＋ 大項目を追加</button>
+  <button id="cmRen">名前を変える</button>
+  <button id="cmUp">上へ移動</button>
+  <button id="cmDel">この大項目を削除</button>
+  <button id="cmClose">閉じる</button>
+</div></div>
+
 <div class="menu hide" id="menu"><div class="pane">
   <p class="note">データはこのスマホのブラウザ内に保存されます。機種変更やブラウザのデータ削除に備えて、ときどきバックアップしてください。</p>
   <button id="exp">バックアップをコピー</button>
@@ -79,65 +98,81 @@ details[open]>summary .arrow{transform:rotate(90deg)}
   <button id="close">閉じる</button>
   <input type="file" id="file" accept=".json,.txt,application/json,text/plain" class="hide">
 </div></div>
+
 <div class="menu hide" id="cf"><div class="pane">
   <p id="cfMsg" style="margin:0 0 14px;font-weight:600"></p>
-  <button class="pri" id="cfOk">はい</button>
+  <input id="cfIn" class="hide">
+  <button class="pri" id="cfOk">OK</button>
   <button id="cfNo">キャンセル</button>
 </div></div>
 <div class="toast" id="toast"></div>
 
 <script>
-const KEY='meritNote.v1';
+{
+const KEY='meritNote.v1',SEL='meritNote.sel',SEED='meritNote.seed2';
+const $=id=>document.getElementById(id);
 const uid=()=>Math.random().toString(36).slice(2,10);
-const sample=()=>[{id:uid(),name:'PayPayカード',open:true,items:[
-  {id:uid(),name:'ノーマル',merit:'',warn:'',camps:[]},
-  {id:uid(),name:'ゴールド',merit:'',warn:'',camps:[]},
-  {id:uid(),name:'家族カード',merit:'',warn:'',camps:[]}
-]}];
+const mk=n=>({id:uid(),name:n,merit:'',warn:'',camps:[]});
+const cat=(n,items=[])=>({id:uid(),name:n,items:items.map(mk)});
 let data;
 try{data=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!Array.isArray(data))data=sample();
-let saveT;
-function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){toast('保存に失敗しました')}},250)}
-function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),1600)}
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const today=()=>new Date().toISOString().slice(0,10);
+if(!Array.isArray(data))data=[cat('PayPayカード',['ノーマル','ゴールド','家族カード'])];
+let seeded=false;try{seeded=localStorage.getItem(SEED)}catch(e){}
+if(!seeded){['光','機種変更'].forEach(n=>{if(!data.some(c=>c.name===n))data.push(cat(n))});try{localStorage.setItem(SEED,'1')}catch(e){}}
+let sel;try{sel=localStorage.getItem(SEL)}catch(e){}
+if(!data.some(c=>c.id===sel))sel=data[0]?.id;
 
-function ask(msg){return new Promise(r=>{const m=document.getElementById('cf');document.getElementById('cfMsg').textContent=msg;m.classList.remove('hide');
-  const done=v=>{m.classList.add('hide');r(v)};document.getElementById('cfOk').onclick=()=>done(true);document.getElementById('cfNo').onclick=()=>done(false);m.onclick=e=>{if(e.target===m)done(false)}})}
+let saveT;
+function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem(SEL,sel||'')}catch(e){toast('保存に失敗しました')}},250)}
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),1800)}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 function grow(t){t.style.height='auto';t.style.height=t.scrollHeight+2+'px'}
 
+function ask(msg,val){return new Promise(r=>{
+  const m=$('cf'),inp=$('cfIn');$('cfMsg').textContent=msg;
+  inp.classList.toggle('hide',val===undefined);inp.value=val??'';m.classList.remove('hide');
+  if(val!==undefined)setTimeout(()=>inp.focus(),50);
+  const done=v=>{m.classList.add('hide');r(v)};
+  $('cfOk').onclick=()=>done(val===undefined?true:inp.value.trim()||null);
+  $('cfNo').onclick=()=>done(val===undefined?false:null);
+  m.onclick=e=>{if(e.target===m)$('cfNo').onclick()};
+})}
+
+const cur=()=>data.find(c=>c.id===sel);
+function renderSelect(){
+  $('cat').innerHTML=data.map(c=>`<option value="${esc(c.id)}"${c.id===sel?' selected':''}>${esc(c.name||'（無題）')}</option>`).join('')+'<option value="__add">＋ 大項目を追加…</option>';
+}
 function render(){
-  const q=document.getElementById('q').value.trim().toLowerCase();
-  const list=document.getElementById('list');
-  if(!data.length){list.innerHTML='<div class="empty">まだ項目がありません。<br>下の「＋ 大項目を追加」から始めましょう。</div>';return}
-  list.innerHTML=data.map(c=>{
-    const items=c.items.filter(it=>!q||match(c,it,q));
-    if(q&&!items.length&&!c.name.toLowerCase().includes(q))return'';
-    const shown=q?items:c.items;
-    return `<details class="cat" data-c="${c.id}" ${c.open||q?'open':''}>
-      <summary><span class="arrow">▶</span><span class="ttl"><input value="${esc(c.name)}" data-f="cname" placeholder="大項目名（例：PayPayカード）"></span><span class="cnt">${c.items.length}</span></summary>
-      <div class="cat-body">
-        ${shown.map(it=>itemHTML(c,it,q)).join('')}
-        <button class="add-line" data-a="addItem">＋ 種類を追加</button>
-        <div class="foot"><button class="txt" data-a="delCat">この大項目を削除</button></div>
-      </div></details>`;
-  }).join('')||'<div class="empty">見つかりませんでした</div>';
+  renderSelect();
+  const q=$('q').value.trim().toLowerCase(),list=$('list');
+  $('addItem').disabled=!cur();
+  if(q){
+    const html=data.map(c=>{
+      const hit=c.items.filter(it=>match(c,it,q));
+      return hit.length?`<div class="grp">${esc(c.name)}</div>`+hit.map(it=>itemHTML(c,it,true)).join(''):'';
+    }).join('');
+    list.innerHTML=html||'<div class="empty">見つかりませんでした</div>';
+  }else{
+    const c=cur();
+    if(!c)list.innerHTML='<div class="empty">大項目がありません。<br>上のプルダウンから「＋ 大項目を追加」を選んでください。</div>';
+    else if(!c.items.length)list.innerHTML='<div class="empty">まだ種類がありません。<br>下の「＋ 種類を追加」から始めましょう。</div>';
+    else list.innerHTML=c.items.map(it=>itemHTML(c,it,false)).join('');
+  }
   list.querySelectorAll('textarea').forEach(grow);
 }
 function match(c,it,q){
-  const s=[c.name,it.name,it.merit,it.warn,...it.camps.flatMap(x=>[x.title,x.body,x.end])].join(' ').toLowerCase();
-  return s.includes(q);
+  return [c.name,it.name,it.merit,it.warn,...it.camps.flatMap(x=>[x.title,x.body,x.end])].join(' ').toLowerCase().includes(q);
 }
-function itemHTML(c,it,q){
+function itemHTML(c,it,force){
   const t=today();
-  return `<details class="item" data-i="${it.id}" ${it.open||q?'open':''}>
+  return `<details class="item" data-c="${esc(c.id)}" data-i="${esc(it.id)}" ${it.open||force?'open':''}>
     <summary><span class="arrow">▶</span><span class="ttl"><input value="${esc(it.name)}" data-f="iname" placeholder="種類名（例：ゴールド）"></span></summary>
     <div class="item-body">
       <div class="sec"><div class="sec-h">メリット</div>
         <textarea data-f="merit" placeholder="還元率・年会費・特典など">${esc(it.merit)}</textarea></div>
       <div class="sec"><div class="sec-h">キャンペーン<span class="sp"></span><button class="sm" data-a="addCamp">＋ 追加</button></div>
-        ${it.camps.map(x=>`<div class="camp ${x.end&&x.end<t?'over':''}" data-x="${x.id}">
+        ${it.camps.map(x=>`<div class="camp ${x.end&&x.end<t?'over':''}" data-x="${esc(x.id)}">
           <input value="${esc(x.title)}" data-f="ctitle" placeholder="キャンペーン名">
           <textarea data-f="cbody" placeholder="内容・条件">${esc(x.body)}</textarea>
           <div class="row"><span class="cnt">終了日</span><input type="date" value="${esc(x.end)}" data-f="cend" style="flex:1"><button class="txt" data-a="delCamp">削除</button></div>
@@ -155,11 +190,10 @@ function ctx(el){
   const x=it&&it.camps.find(x=>x.id===el.closest('[data-x]')?.dataset.x);
   return{c,it,x};
 }
-const list=document.getElementById('list');
+const list=$('list');
 list.addEventListener('input',e=>{
   const el=e.target,f=el.dataset.f;if(!f)return;
-  const{c,it,x}=ctx(el);
-  if(f==='cname')c.name=el.value;
+  const{it,x}=ctx(el);if(!it)return;
   if(f==='iname')it.name=el.value;
   if(f==='merit')it.merit=el.value;
   if(f==='warn')it.warn=el.value;
@@ -174,36 +208,55 @@ list.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   e.preventDefault();
   const{c,it,x}=ctx(b),a=b.dataset.a;
-  if(a==='delCat'){if(!await ask(`「${c.name||'無題'}」を中身ごと削除しますか？`))return;data=data.filter(v=>v!==c)}
-  if(a==='addItem'){c.items.push({id:uid(),name:'',merit:'',warn:'',camps:[],open:true});c.open=true}
   if(a==='delItem'){if(!await ask(`「${it.name||'無題'}」を削除しますか？`))return;c.items=c.items.filter(v=>v!==it)}
   if(a==='addCamp'){it.camps.push({id:uid(),title:'',body:'',end:''});it.open=true}
   if(a==='delCamp'){if(!await ask('このキャンペーンを削除しますか？'))return;it.camps=it.camps.filter(v=>v!==x)}
   save();render();
-  if(a==='addItem'||a==='addCamp'){const ins=list.querySelectorAll(a==='addItem'?`[data-c="${c.id}"] .item:last-of-type summary input`:`[data-i="${it.id}"] .camp:last-of-type input`);ins[ins.length-1]?.focus()}
+  if(a==='addCamp'){const ins=list.querySelectorAll(`[data-i="${it.id}"] .camp input[data-f=ctitle]`);ins[ins.length-1]?.focus()}
 });
 list.addEventListener('toggle',e=>{
-  const d=e.target;if(document.getElementById('q').value)return;
-  const{c,it}=ctx(d);
-  if(d.classList.contains('cat'))c.open=d.open;else if(it)it.open=d.open;
-  save();
+  if($('q').value)return;
+  const{it}=ctx(e.target);if(it){it.open=e.target.open;save()}
 },true);
-document.getElementById('q').addEventListener('input',render);
-document.getElementById('addCat').onclick=()=>{
-  data.push({id:uid(),name:'',open:true,items:[]});save();render();
-  const ins=list.querySelectorAll('.cat summary input');ins[ins.length-1]?.focus();window.scrollTo(0,document.body.scrollHeight);
+
+async function addCat(){
+  const n=await ask('大項目の名前（例：光、機種変更）','');
+  if(n){const c=cat(n);data.push(c);sel=c.id;save()}
+  render();
+}
+$('cat').onchange=e=>{
+  if(e.target.value==='__add'){addCat();return}
+  sel=e.target.value;$('q').value='';save();render();window.scrollTo(0,0);
+};
+$('q').addEventListener('input',render);
+$('addItem').onclick=()=>{
+  const c=cur();if(!c)return;
+  $('q').value='';c.items.push({...mk(''),open:true});save();render();
+  const ins=list.querySelectorAll('summary input');ins[ins.length-1]?.focus();
 };
 let allOpen=false;
-document.getElementById('openAll').onclick=e=>{
-  allOpen=!allOpen;data.forEach(c=>{c.open=allOpen;c.items.forEach(i=>i.open=allOpen)});
+$('openAll').onclick=e=>{
+  allOpen=!allOpen;const c=cur();if(c)c.items.forEach(i=>i.open=allOpen);
   e.target.textContent=allOpen?'全閉':'全開';save();render();
 };
-const menu=document.getElementById('menu');
-document.getElementById('more').onclick=()=>menu.classList.remove('hide');
-document.getElementById('close').onclick=()=>menu.classList.add('hide');
+
+const cm=$('cm');
+$('catMenu').onclick=()=>{const c=cur();$('cmTitle').textContent=c?c.name:'大項目';
+  ['cmRen','cmUp','cmDel'].forEach(id=>$(id).classList.toggle('hide',!c));cm.classList.remove('hide')};
+$('cmClose').onclick=()=>cm.classList.add('hide');
+cm.onclick=e=>{if(e.target===cm)cm.classList.add('hide')};
+$('cmAdd').onclick=()=>{cm.classList.add('hide');addCat()};
+$('cmRen').onclick=async()=>{cm.classList.add('hide');const c=cur();const n=await ask('新しい名前',c.name);if(n){c.name=n;save();render()}};
+$('cmUp').onclick=()=>{const i=data.indexOf(cur());if(i>0){[data[i-1],data[i]]=[data[i],data[i-1]];save();render();toast('上へ移動しました')}};
+$('cmDel').onclick=async()=>{cm.classList.add('hide');const c=cur();
+  if(!await ask(`「${c.name||'無題'}」を中身ごと削除しますか？`))return;
+  data=data.filter(v=>v!==c);sel=data[0]?.id;save();render()};
+
+const menu=$('menu'),bk=$('bk');
+$('more').onclick=()=>menu.classList.remove('hide');
+$('close').onclick=()=>menu.classList.add('hide');
 menu.onclick=e=>{if(e.target===menu)menu.classList.add('hide')};
-const bk=document.getElementById('bk');
-document.getElementById('exp').onclick=async()=>{
+$('exp').onclick=async()=>{
   const t=JSON.stringify(data);
   try{await navigator.clipboard.writeText(t);toast('コピーしました。メモ帳などに貼って保管してください')}
   catch(e){bk.classList.remove('hide');bk.value=t;bk.select();toast('下の文字を長押しでコピーしてください')}
@@ -211,17 +264,16 @@ document.getElementById('exp').onclick=async()=>{
 function restore(t){
   let d;try{d=JSON.parse(t)}catch(e){}
   if(!Array.isArray(d)){toast('バックアップの形式が違います');return}
-  ask('今のデータを上書きして復元しますか？').then(ok=>{if(ok){data=d;save();render();menu.classList.add('hide');bk.value='';bk.classList.add('hide');toast('復元しました')}});
+  ask('今のデータを上書きして復元しますか？').then(ok=>{if(ok){data=d;sel=data[0]?.id;save();render();menu.classList.add('hide');bk.value='';bk.classList.add('hide');toast('復元しました')}});
 }
-document.getElementById('imp').onclick=()=>{
+$('imp').onclick=()=>{
   if(bk.classList.contains('hide')||!bk.value.trim()){bk.classList.remove('hide');bk.value='';bk.focus();toast('貼り付けてからもう一度押してください');return}
   restore(bk.value.trim());
 };
-document.getElementById('imp2').onclick=()=>document.getElementById('file').click();
-document.getElementById('file').onchange=e=>{
-  const f=e.target.files[0];if(!f)return;f.text().then(restore);e.target.value='';
-};
+$('imp2').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(restore);e.target.value=''};
 render();
+}
 </script>
 </body>
 </html>
