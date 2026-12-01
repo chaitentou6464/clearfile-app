@@ -278,6 +278,8 @@ const F_LIST=[],S_LIST=[],S_PT={};
 const ACC_KEY='アクセサリー（金額）';
 // 金額で入れる分類：(F 5000円 1pt) ＝ 合計金額の5000円ごとに1pt（期間の合計で計算）
 const ACC=(()=>{const c=MAP.find(x=>x.type==='yen'&&x.F);const m=c&&String(c.F.name).match(/([\d,]+)\s*円/);return m?{unit:Number(m[1].replace(/,/g,'')),pt:c.F.pt}:null;})();
+const accTmp=yen=>ACC&&ACC.unit>0?yen/ACC.unit*ACC.pt:0; // 仮pt（1件ずつ・端数あり）
+const dayPtOf=k=>(S.logs[k]||[]).reduce((a,r)=>a+recPt(r)+accTmp(r.yen*r.n),0);
 const accPt=yen=>ACC&&ACC.unit>0?Math.floor(yen/ACC.unit)*ACC.pt:0;
 
 // ===================== データ =====================
@@ -434,10 +436,10 @@ function inView(){
   else if(cat.type==='yen'){h+=`<div class="field"><label>金額（円）</label><input id="yen" class="inp" type="number" inputmode="numeric" value="${esc(C.yen)}" data-a="yen" placeholder="例：3000"></div>`;}
   else h+=`<div class="chips" style="margin-top:10px"><button class="chip ${C.on?'on':''}" data-a="onetog">${C.on?'✓ ':''}${esc(cat.n)}${chipSmall(cat)}</button></div>`;
   h+=`<div id="prevbox">${prevHTML()}</div></div>`;
-  const L=S.logs[k]||[],dayPt=agg(k,k).pts;const ds={};
+  const L=S.logs[k]||[],dayPt=dayPtOf(k);const ds={};
   const rows=L.slice().reverse().map(r=>{const p=recPt(r);r.s.forEach(x=>{ds[x]=(ds[x]||0)+r.n;});const t=r.ts?new Date(r.ts):null;
     return `<div class="row"><div style="min-width:0"><div>${r.store?`<span class="tag" style="background:#ede9fe;color:#7c3aed">応援 ${esc(r.store)}</span>`:''}<span class="tag">${esc(r.cat)}</span><b>${esc(r.label||r.cat)}</b>${r.n>1?` ×${r.n}`:''}</div><div class="sub">${t?pad(t.getHours())+':'+pad(t.getMinutes()):''}${r.s.length?'　'+r.s.map(esc).join('・'):''}</div></div>
-      <div class="flex" style="flex:none"><b style="color:var(--px)">${r.yen&&!r.f.length?`<span class="sub" style="font-weight:400">${ACC?fmt(ACC.unit)+'円ごと':''}</span>`:fmt(p)+'pt'}</b><button class="mini" data-a="rdel" data-id="${r.id}" style="color:var(--bad)">${view.del===r.id?'削除':'✕'}</button></div></div>`;}).join('');
+      <div class="flex" style="flex:none"><b style="color:var(--px)">${r.yen&&!r.f.length?`${fmt(accTmp(r.yen*r.n))}pt<span class="sub" style="font-weight:400">（仮）</span>`:fmt(p)+'pt'}</b><button class="mini" data-a="rdel" data-id="${r.id}" style="color:var(--bad)">${view.del===r.id?'削除':'✕'}</button></div></div>`;}).join('');
   h+=`<div class="card"><div class="between"><div class="ttl">この日の入力</div><div class="big" style="color:var(--px)">${fmt(dayPt)}<small>pt</small></div></div>
     ${Object.keys(ds).length?`<div style="margin:4px 0 6px">${Object.keys(ds).map(x=>`<span class="tag sb">${esc(x)} ${fmt(ds[x])}</span>`).join('')}</div>`:''}
     ${rows||'<div class="sub" style="padding:8px 0">まだ入力がありません</div>'}</div>`;
@@ -470,7 +472,7 @@ function pxRes(A,ym,span){
   const keys=F_LIST.concat(Object.keys(A.f).filter(k=>!F_LIST.includes(k)));
   h+='<div class="card">'+keys.map(k=>{const n=A.f[k]||0;
     return `<div class="row" style="display:block"><div class="between"><b>${esc(fLabel(k))}</b><span><b style="font-size:18px">${fmt(n)}</b><span class="sub">件・${fmt(A.fpt[k]||0)}pt</span></span></div>${goalBlock(ym,k,n,'件',rem,el,work)}</div>`;}).join('')+'</div>';
-  h+=`<div class="card"><div class="between"><b>アクセサリー</b><span><b style="font-size:18px">${fmt(A.yen)}</b><span class="sub">円${ACC?'・'+fmt(A.accPt)+'pt':''}</span></span></div>${ACC?`<div class="sub">${fmt(ACC.unit)}円ごとに${fmt(ACC.pt)}pt・次の${fmt(ACC.pt)}ptまで あと${fmt(ACC.unit-A.yen%ACC.unit)}円</div>`:''}${goalBlock(ym,ACC_KEY,A.yen,'円',rem,el,work)}</div>`;
+  h+=`<div class="card"><div class="between"><b>アクセサリー</b><span><b style="font-size:18px">${fmt(A.yen)}</b><span class="sub">円${ACC?'・'+fmt(A.accPt)+'pt':''}</span></span></div>${ACC?`<div class="sub">確定 ${fmt(A.accPt)}pt（合計${fmt(ACC.unit)}円ごと）・仮 ${fmt(accTmp(A.yen))}pt<br>次の${fmt(ACC.pt)}ptまで あと${fmt(ACC.unit-A.yen%ACC.unit)}円</div>`:''}${goalBlock(ym,ACC_KEY,A.yen,'円',rem,el,work)}</div>`;
   return h;
 }
 function sbRes(A,ym,span){
@@ -513,7 +515,7 @@ function ptsView(){
 function calView(){
   const ym=view.ym,n=daysIn(ym),first=dOf(ym+'-01').getDay();
   let g='';for(let i=0;i<first;i++)g+='<span></span>';
-  for(let d=1;d<=n;d++){const k=ym+'-'+pad(d),L=S.logs[k]||[],p=agg(k,k).pts,off=isOff(k),nt=S.notes[k],so=storeOf(k);
+  for(let d=1;d<=n;d++){const k=ym+'-'+pad(d),L=S.logs[k]||[],p=dayPtOf(k),off=isOff(k),nt=S.notes[k],so=storeOf(k);
     g+=`<button data-a="cday" data-k="${k}" class="${off?'off':''} ${k===todayKey?'tdy':''} ${k===view.cday&&!view.shm?'sel':''}"><b>${d}</b>${off?'<em class="shl" style="background:#94a3b8">休み</em>':so?`<em class="shl" style="background:#7c3aed">${esc(so.name)}</em>`:''}${p?`<small>${fmt(p)}pt</small>`:L.length?`<small>${L.length}件</small>`:''}${nt&&(nt.memo||nt.mgr||nt.bu)?'<i>●</i>':''}</button>`;}
   let offN=0;const scnt={};for(let d=1;d<=n;d++){const kk=ym+'-'+pad(d),so=storeOf(kk);if(isOff(kk))offN++;else if(so)scnt[so.name]=(scnt[so.name]||0)+1;}
   const shOpts=[['off','休み','#94a3b8']].concat(S.stores.map(x=>[x.id,'応援 '+x.name,'#7c3aed']));
