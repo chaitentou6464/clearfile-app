@@ -216,7 +216,7 @@ pixel10a 128(F 3pt)
 pixel10a 256(F 5pt)
 pixel11(F 6pt)
 # SBswipe(F IP+pixel 5pt) | one | g=cat
-# アクセサリー | yen | g=cat
+# アクセサリー(F 5000円 1pt) | yen | g=cat
 `;
 
 // ---------- マインドマップを読む ----------
@@ -271,11 +271,14 @@ const F_LIST=[],S_LIST=[],S_PT={};
 (function walk(){
   const addF=k=>{if(!F_LIST.includes(k))F_LIST.push(k);};
   MAP.forEach(cat=>{
-    if(cat.F)addF(fKey(fGroup(cat,[]),cat.F.name));
+    if(cat.F&&cat.type!=='yen')addF(fKey(fGroup(cat,[]),cat.F.name));
     const rec=(nd,path)=>{nd.c.forEach(ch=>{const p=path.concat(ch);if(ch.F)addF(fKey(fGroup(cat,p),ch.F.name));if(ch.S){if(!S_LIST.includes(ch.S.name))S_LIST.push(ch.S.name);if(ch.S.pt!=null)S_PT[ch.S.name]=ch.S.pt;}rec(ch,p);});};
     rec(cat,[]);});
 })();
 const ACC_KEY='アクセサリー（金額）';
+// 金額で入れる分類：(F 5000円 1pt) ＝ 合計金額の5000円ごとに1pt（期間の合計で計算）
+const ACC=(()=>{const c=MAP.find(x=>x.type==='yen'&&x.F);const m=c&&String(c.F.name).match(/([\d,]+)\s*円/);return m?{unit:Number(m[1].replace(/,/g,'')),pt:c.F.pt}:null;})();
+const accPt=yen=>ACC&&ACC.unit>0?Math.floor(yen/ACC.unit)*ACC.pt:0;
 
 // ===================== データ =====================
 const BAD_K=k=>k==='__proto__'||k==='constructor'||k==='prototype';
@@ -322,6 +325,7 @@ function agg(from,to){
     rec.f.forEach(([key,pt])=>{r.f[key]=(r.f[key]||0)+rec.n;r.fpt[key]=(r.fpt[key]||0)+rec.n*num(pt);r.pts+=rec.n*num(pt);});
     rec.s.forEach(x=>{r.s[x]=(r.s[x]||0)+rec.n;r.spts+=rec.n*num(S_PT[x]);});
     r.yen+=rec.yen*rec.n;}}
+  r.accPt=accPt(r.yen);r.pts+=r.accPt;
   return r;
 }
 
@@ -387,7 +391,7 @@ function draft(cat){
   cat=cat||catBy(IN.cat);const C=stOf(cat.n);
   const f=[],s=[],names=[];let ok=false,yen=0;
   const take=(nd,path)=>{if(nd.F)f.push([fKey(fGroup(cat,path),nd.F.name),nd.F.pt]);if(nd.S)s.push(nd.S.name);};
-  if(cat.F||cat.S)take(cat,[]);
+  if((cat.F||cat.S)&&cat.type!=='yen')take(cat,[]);
   if(cat.type==='path'){let list=cat.c,path=[];
     for(const i of C.path){const nd=list[i];if(!nd)break;path.push(nd);take(nd,path);names.push(nd.n);list=nd.c;}
     ok=path.length>0&&path[path.length-1].c.length===0;}
@@ -430,10 +434,10 @@ function inView(){
   else if(cat.type==='yen'){h+=`<div class="field"><label>金額（円）</label><input id="yen" class="inp" type="number" inputmode="numeric" value="${esc(C.yen)}" data-a="yen" placeholder="例：3000"></div>`;}
   else h+=`<div class="chips" style="margin-top:10px"><button class="chip ${C.on?'on':''}" data-a="onetog">${C.on?'✓ ':''}${esc(cat.n)}${chipSmall(cat)}</button></div>`;
   h+=`<div id="prevbox">${prevHTML()}</div></div>`;
-  const L=S.logs[k]||[];let dayPt=0;const ds={};
-  const rows=L.slice().reverse().map(r=>{const p=recPt(r);dayPt+=p;r.s.forEach(x=>{ds[x]=(ds[x]||0)+r.n;});const t=r.ts?new Date(r.ts):null;
+  const L=S.logs[k]||[],dayPt=agg(k,k).pts;const ds={};
+  const rows=L.slice().reverse().map(r=>{const p=recPt(r);r.s.forEach(x=>{ds[x]=(ds[x]||0)+r.n;});const t=r.ts?new Date(r.ts):null;
     return `<div class="row"><div style="min-width:0"><div>${r.store?`<span class="tag" style="background:#ede9fe;color:#7c3aed">応援 ${esc(r.store)}</span>`:''}<span class="tag">${esc(r.cat)}</span><b>${esc(r.label||r.cat)}</b>${r.n>1?` ×${r.n}`:''}</div><div class="sub">${t?pad(t.getHours())+':'+pad(t.getMinutes()):''}${r.s.length?'　'+r.s.map(esc).join('・'):''}</div></div>
-      <div class="flex" style="flex:none"><b style="color:var(--px)">${fmt(p)}pt</b><button class="mini" data-a="rdel" data-id="${r.id}" style="color:var(--bad)">${view.del===r.id?'削除':'✕'}</button></div></div>`;}).join('');
+      <div class="flex" style="flex:none"><b style="color:var(--px)">${r.yen&&!r.f.length?`<span class="sub" style="font-weight:400">${ACC?fmt(ACC.unit)+'円ごと':''}</span>`:fmt(p)+'pt'}</b><button class="mini" data-a="rdel" data-id="${r.id}" style="color:var(--bad)">${view.del===r.id?'削除':'✕'}</button></div></div>`;}).join('');
   h+=`<div class="card"><div class="between"><div class="ttl">この日の入力</div><div class="big" style="color:var(--px)">${fmt(dayPt)}<small>pt</small></div></div>
     ${Object.keys(ds).length?`<div style="margin:4px 0 6px">${Object.keys(ds).map(x=>`<span class="tag sb">${esc(x)} ${fmt(ds[x])}</span>`).join('')}</div>`:''}
     ${rows||'<div class="sub" style="padding:8px 0">まだ入力がありません</div>'}</div>`;
@@ -466,7 +470,7 @@ function pxRes(A,ym,span){
   const keys=F_LIST.concat(Object.keys(A.f).filter(k=>!F_LIST.includes(k)));
   h+='<div class="card">'+keys.map(k=>{const n=A.f[k]||0;
     return `<div class="row" style="display:block"><div class="between"><b>${esc(fLabel(k))}</b><span><b style="font-size:18px">${fmt(n)}</b><span class="sub">件・${fmt(A.fpt[k]||0)}pt</span></span></div>${goalBlock(ym,k,n,'件',rem,el,work)}</div>`;}).join('')+'</div>';
-  h+=`<div class="card"><div class="between"><b>アクセサリー</b><span><b style="font-size:18px">${fmt(A.yen)}</b><span class="sub">円</span></span></div>${goalBlock(ym,ACC_KEY,A.yen,'円',rem,el,work)}</div>`;
+  h+=`<div class="card"><div class="between"><b>アクセサリー</b><span><b style="font-size:18px">${fmt(A.yen)}</b><span class="sub">円${ACC?'・'+fmt(A.accPt)+'pt':''}</span></span></div>${ACC?`<div class="sub">${fmt(ACC.unit)}円ごとに${fmt(ACC.pt)}pt・次の${fmt(ACC.pt)}ptまで あと${fmt(ACC.unit-A.yen%ACC.unit)}円</div>`:''}${goalBlock(ym,ACC_KEY,A.yen,'円',rem,el,work)}</div>`;
   return h;
 }
 function sbRes(A,ym,span){
@@ -499,7 +503,7 @@ function ptsView(){
       const inner=`<span style="padding-left:${dep*14}px">${dep?'└ ':''}${esc(nd.n)}${px&&nd.F&&nd.F.name!==nd.n?`<span class="sub">（${esc(nd.F.name)}）</span>`:''}</span>${tag}`;
       const self=(cat.type==='path'||cat.type==='multi'||cat.type==='model')?`<button class="nd" data-a="ptgo" data-c="${ci}" data-p="${path.join(',')}">${inner}</button>`:`<div class="nd">${inner}</div>`;
       return self+(leaf?'':nd.c.map((ch,i)=>line(ch,dep+1,path.concat(i))).join(''));};
-    const top=cat.F?`<div class="nd"><span>${esc(cat.n)}</span>${px?`<b style="color:var(--px)">${fmt(cat.F.pt)}pt</b>`:''}</div>`:'';
+    const top=cat.F?`<div class="nd"><span>${esc(cat.n)}${cat.type==='yen'?`<span class="sub">（月の合計 ${esc(cat.F.name)}ごと）</span>`:''}</span>${px?`<b style="color:var(--px)">${fmt(cat.F.pt)}pt</b>`:''}</div>`:'';
     return `<div class="card"><div class="ttl" style="margin-bottom:4px">${esc(cat.n)}</div><div class="tree">${top}${cat.c.map((nd,i)=>line(nd,0,[i])).join('')}</div></div>`;}).join('');
   h+=`<div class="sub" style="text-align:center">タップすると入力タブでその内容を選んだ状態になります</div>`;
   return h;
@@ -509,7 +513,7 @@ function ptsView(){
 function calView(){
   const ym=view.ym,n=daysIn(ym),first=dOf(ym+'-01').getDay();
   let g='';for(let i=0;i<first;i++)g+='<span></span>';
-  for(let d=1;d<=n;d++){const k=ym+'-'+pad(d),L=S.logs[k]||[],p=L.reduce((a,r)=>a+recPt(r),0),off=isOff(k),nt=S.notes[k],so=storeOf(k);
+  for(let d=1;d<=n;d++){const k=ym+'-'+pad(d),L=S.logs[k]||[],p=agg(k,k).pts,off=isOff(k),nt=S.notes[k],so=storeOf(k);
     g+=`<button data-a="cday" data-k="${k}" class="${off?'off':''} ${k===todayKey?'tdy':''} ${k===view.cday&&!view.shm?'sel':''}"><b>${d}</b>${off?'<em class="shl" style="background:#94a3b8">休み</em>':so?`<em class="shl" style="background:#7c3aed">${esc(so.name)}</em>`:''}${p?`<small>${fmt(p)}pt</small>`:L.length?`<small>${L.length}件</small>`:''}${nt&&(nt.memo||nt.mgr||nt.bu)?'<i>●</i>':''}</button>`;}
   let offN=0;const scnt={};for(let d=1;d<=n;d++){const kk=ym+'-'+pad(d),so=storeOf(kk);if(isOff(kk))offN++;else if(so)scnt[so.name]=(scnt[so.name]||0)+1;}
   const shOpts=[['off','休み','#94a3b8']].concat(S.stores.map(x=>[x.id,'応援 '+x.name,'#7c3aed']));
