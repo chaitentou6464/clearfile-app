@@ -657,6 +657,8 @@ function gateView(){document.getElementById('hd').innerHTML='<div class="hrow"><
     if(h===GATE_H){gateOK=true;try{localStorage.setItem(GATE_LS,h);}catch(e){}render();}else document.getElementById('gmsg').textContent='合言葉がちがいます';};
   document.getElementById('gok').onclick=go;document.getElementById('gpw').onkeydown=e=>{if(e.key==='Enter')go();};}
 let gateOK=false;try{gateOK=localStorage.getItem(GATE_LS)===GATE_H;}catch(e){}
+// 合言葉なしで開けるリンク（#k=…）
+try{const m=location.hash.match(/k=([0-9a-f]{64})/);if(m&&m[1]===GATE_H){gateOK=true;try{localStorage.setItem(GATE_LS,GATE_H);}catch(e){}history.replaceState(null,'',location.pathname+location.search);}}catch(e){}
 if(shPull())save();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&shPull()){save();if(gateOK)render();}});
 window.addEventListener('storage',e=>{if(e.key===SHK&&shPull()){save();if(gateOK)render();}});
