@@ -61,6 +61,7 @@ nav button.on .ic{background:#e9f0ff}
 .seg2{display:flex;background:var(--bg);border-radius:10px;padding:3px}.seg2 button{border:0;background:none;padding:6px 14px;border-radius:8px;font-size:13.5px;font-weight:600;color:var(--sub)}.seg2 button.on{background:var(--acc);color:#fff}.seg2 button.on.off{background:#64748b}
 .dexp{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}.dpt{font-size:24px}.dpt small{font-size:12px}.dbk{margin-top:2px;line-height:1.5}
 .btn.sm{height:38px;font-size:14px;margin-top:0}
+.lrow{cursor:pointer;flex:1;min-width:0}#lb{scroll-margin-top:120px}
 .pbar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f3e8ff;color:#5b21b6;border-radius:12px;padding:8px 10px;margin-bottom:8px}.pbar .sub{color:#6d28d9}.pastecard{box-shadow:0 0 0 2px #a78bfa}
 .dexp select{height:38px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 8px;font-size:14px;color:var(--ink)}
 .expsum{margin-top:12px;padding:10px 12px;background:var(--bg);border-radius:12px}.expsum b{font-size:18px}.expsum small{font-size:12px}
@@ -297,9 +298,9 @@ function logBlock(k){
   if(!S.items.length)return `<div class="card"><div class="iname">${ttl}</div><div class="sub" style="margin-top:6px">項目設定で項目（例：PayPayカード）と1件あたりのポイントを設定すると、ここで記録できます。</div><button class="btn ghost" data-tab="set">項目を設定する</button></div>`;
   let tot=0;
   const rows=L.map(r=>{const it=S.items.find(x=>x.id===r.i);if(!it)return '';const pp=logPt(it,r),py=pyOf(it),p=recPts(it,r);tot+=p;
-    return `<div class="drow"><div><b>${logName(it,r)}</b>${r.nm?` ${esc(r.nm)}`:''} ${r.y?`<span class="sub">${fmt(r.y)}円</span>`:`${r.q}${esc(it.unit||'')}`}</div><div class="flex"><span class="sub" style="white-space:nowrap">${py>0?`${fmt(Math.floor(Number(r.y||0)/py))}×${fmt(pp)}pt＝`:`${r.q}×${fmt(pp)}pt＝`}</span><b>${fmt(p)}pt</b><button class="mini" data-a="dellog" data-k="${k}" data-r="${r.id}">✕</button></div></div>`}).join('');
+    return `<div class="drow"><div class="lrow" data-a="editlog" data-k="${k}" data-r="${r.id}"><b>${logName(it,r)}</b>${r.nm?` ${esc(r.nm)}`:''} ${r.y?`<span class="sub">${fmt(r.y)}円</span>`:`${r.q}${esc(it.unit||'')}`}</div><div class="flex"><span class="sub" style="white-space:nowrap">${py>0?`${fmt(Math.floor(Number(r.y||0)/py))}×${fmt(pp)}pt＝`:`${r.q}×${fmt(pp)}pt＝`}</span><b>${fmt(p)}pt</b><button class="mini" data-a="editlog" data-k="${k}" data-r="${r.id}">✏</button><button class="mini" data-a="dellog" data-k="${k}" data-r="${r.id}">✕</button></div></div>`}).join('');
   const sel=S.items.some(a=>a.id===lastAct)?lastAct:S.items[0].id,selIt=S.items.find(x=>x.id===sel),amtM=isYen(selIt,'cut')||pyOf(selIt)>0;
-  return `<div class="card">
+  return `<div class="card" id="lb">
     <div class="between" style="align-items:center"><div class="iname">${ttl}</div><div style="text-align:right"><div class="big" style="font-size:26px;color:var(--acc)">${fmt(tot)}<small>pt</small></div></div></div>
     ${ptLine(ym)}
     <div class="flex" style="margin-top:10px;flex-wrap:wrap">
@@ -1192,7 +1193,7 @@ function dayPanel(ym,k,m,PI){
   let h=`<div class="dpan"><div class="between" style="align-items:center"><b class="dttl">${Number(mm)}/${Number(dd)}（${w}）${k===todayKey?'<span class="sub"> 今日</span>':''}</b>
     <div class="seg2"><button data-a="dayoff" data-v="0" class="${off?'':'on'}">出勤</button><button data-a="dayoff" data-v="1" class="${off?'on off':''}">休み</button></div></div>`;
   if(off||!S.items.length)return h+'</div>';
-  if(k<todayKey){const v=dayPts(m,k);return h+`<div class="between dexp"><span class="sub">この日の実績</span><b class="dpt" style="color:var(--ok)">${fmt(v)}<small> pt</small></b></div></div>`;}
+  if(k<todayKey){const v=dayPts(m,k),n=((m.logs||{})[k]||[]).length;return h+`<div class="dexp"><div class="between"><span class="sub">この日の実績（${n}件）</span><b class="dpt" style="color:var(--ok)">${fmt(v)}<small> pt</small></b></div><button class="btn sm" data-a="gotolb" style="margin-top:8px">✏ この日の成果を入力・修正</button></div></div>`;}
   if(!SETS_ON)return h+'</div>';
   const E=view.planEdit&&view.planEdit.k===k?view.planEdit:null,p=planOf(m,k);
   if(E){h+=`<div class="dexp"><div class="between"><span class="tagm">予定を入力中</span><b class="dpt" style="color:#7c3aed">${fmt(planPt(E.parts))}<small> pt</small></b></div>
@@ -1229,7 +1230,7 @@ function calView(ym,m){
   const hint=om?`<div class="omhint">休みの日をタップしてください。もう一度タップすると出勤に戻ります。終わったら右上の「入力完了」を押してください。</div>`:'';
   const pm=!om&&view.pasteMode&&view.clip;
   const pbar=pm?`<div class="pbar"><div><b>📋 ${fmt(planPt(view.clip))}pt の予定をコピー中</b><div class="sub">貼り付けたい日をタップ（何日でもOK）。もう一度タップで取り消し</div></div><button class="mini" data-a="pasteend" style="padding:0 14px;flex:none;white-space:nowrap">終わる</button></div>`:'';
-  return `<div class="card calcard ${om?'omcard':''} ${pm?'pastecard':''}">${head}${pbar}${g}${om?hint:pm?sum:dayPanel(ym,k,m,PI)+sum}</div>${om||off?'':`<div class="card">${det}</div>${logBlock(k)}`}`;
+  return `<div class="card calcard ${om?'omcard':''} ${pm?'pastecard':''}">${head}${pbar}${g}${om?hint:pm?sum:dayPanel(ym,k,m,PI)+sum}</div>${om||off?'':`${logBlock(k)}<div class="card">${det}</div>`}`;
 }
 function setView(ym,m){
   const mo=Number(ym.split('-')[1]);
@@ -1384,6 +1385,21 @@ function setsView(){
       <div class="mrow2" style="margin-top:8px"><button class="btn ghost" data-a="seedit" data-id="${st.id}" style="margin-top:0">直す</button><button class="btn" data-a="seapply" data-id="${st.id}" style="margin-top:0">今日の成果に追加</button></div></div>`;}).join('');
   return h;
 }
+function editLog(k,rid){
+  const m=ensure(k.slice(0,7)),L=(m.logs||{})[k]||[],r=L.find(x=>x.id===rid);if(!r)return;const it=S.items.find(x=>x.id===r.i);if(!it)return;
+  const sb=subsOf(it),amt=isYen(it,'cut')||pyOf(it)>0,[,mm,dd]=k.split('-');
+  modal(`<h3>${Number(mm)}/${Number(dd)}の記録を直す</h3><p class="sub" style="margin:0 0 8px">${esc(it.name||'名前なし')}</p>
+    ${sb.length?`<label class="sub">種類</label><select id="es" class="tin">${sb.map(x=>`<option value="${x.id}" ${x.id===r.s?'selected':''}>${esc(x.name||'種類')}（${fmt(Number(x.pt||0))}pt）</option>`).join('')}</select>`:''}
+    ${amt?`<label class="sub">名称</label><input id="enm" class="tin" maxlength="40" value="${esc(r.nm||'')}" placeholder="名称（例：ケース）"><label class="sub">金額（円）</label><input id="ey" class="tin" type="number" inputmode="numeric" value="${r.y||''}">`
+      :`<label class="sub">件数</label><select id="eq" class="tin">${Array.from({length:20},(_,i)=>`<option ${i+1===r.q?'selected':''}>${i+1}</option>`).join('')}</select>`}
+    <div class="mrow2"><button class="btn ghost" data-x="no">やめる</button><button class="btn" data-x="ok">保存</button></div>`,(e,close,w)=>{
+    const x=e.target.closest('[data-x]');if(!x)return;if(x.dataset.x!=='ok'){close();return;}
+    const g=id=>w.querySelector('#'+id);
+    if(amt){const yv=Number(g('ey').value);if(!(yv>0)){g('ey').style.borderColor='var(--bad)';g('ey').focus();return;}r.y=yv;const nm=g('enm').value.trim().slice(0,40);if(nm)r.nm=nm;else delete r.nm;}
+    else{const nq=Math.max(1,Math.min(99,Number(g('eq').value)||1));setEntry(m,k,r.i,Math.max(0,Number((m.entries[k]||{})[r.i]||0)+nq-r.q));r.q=nq;}
+    if(sb.length&&g('es')&&sb.some(v=>v.id===g('es').value))r.s=g('es').value;
+    close();changed();render();});
+}
 function setApply(st){
   const ps=st.parts.map(q=>({q,p:partInfo(q)})).filter(x=>x.p);if(!ps.length)return;
   const yens=ps.filter(x=>x.p.yen);
@@ -1450,6 +1466,8 @@ $app.addEventListener('click',e=>{
   if(a==='addlog'){const k=t.dataset.k,m=ensure(k.slice(0,7)),iid=document.getElementById('la').value,q=Number(document.getElementById('lq').value),ls=document.getElementById('ls'),sid=ls?ls.value:null;if(!S.items.some(x=>x.id===iid))return;const ly=document.getElementById('ly'),yv=ly?Number(ly.value):0;if(ly&&!(yv>0)){ly.style.borderColor='var(--bad)';ly.focus();return;}lastAct=iid;lastQty=q;if(sid)lastSub=sid;
     m.logs=m.logs||{};const rec={id:uid(),i:iid,q};if(sid)rec.s=sid;if(yv>0)rec.y=yv;const lnm=document.getElementById('lnm');if(lnm&&lnm.value.trim())rec.nm=lnm.value.trim().slice(0,40);(m.logs[k]=m.logs[k]||[]).push(rec);
     setEntry(m,k,iid,Number((m.entries[k]||{})[iid]||0)+q);changed();render();return;}
+  if(a==='editlog'){editLog(t.dataset.k,t.dataset.r);return;}
+  if(a==='gotolb'){const e=document.getElementById('lb');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});return;}
   if(a==='dellog'){const k=t.dataset.k,m=ensure(k.slice(0,7)),L=(m.logs||{})[k]||[],i=L.findIndex(r=>r.id===t.dataset.r);if(i<0)return;const r=L[i];L.splice(i,1);if(!L.length)delete m.logs[k];
     setEntry(m,k,r.i,Math.max(0,Number((m.entries[k]||{})[r.i]||0)-r.q));changed();render();return;}
   if(a==='pymode'){const it=findItem(id);if(!it)return;it.py=t.dataset.v==='1'?(it.py>0?it.py:1000):0;changed();render();return;}
