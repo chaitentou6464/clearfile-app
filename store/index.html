@@ -233,7 +233,7 @@ function sanitizeState(D){
     for(const i in (m.t||{})){const ni=mapI(i);if(!ni)continue;const tv=m.t[i]||{},ot={};if('cut' in tv)ot.cut=cNumB(tv.cut);if('goal' in tv)ot.goal=cNumB(tv.goal);o.t[ni]=ot;}
     for(const k in (m.logs||{})){if(!DAY_RE.test(k)||!Array.isArray(m.logs[k]))continue;
       o.logs[k]=m.logs[k].filter(r=>r&&typeof r==='object').map(r=>{const ni=mapI(r.i!==undefined?r.i:r.a);if(!ni)return null;const rec={id:cleanId(r.id),i:ni,q:Math.max(0,Math.round(cNum(r.q)))};
-        if(r.s!=null){const ns=(subMap[ni]||{})[String(r.s)]||(ID_RE.test(String(r.s))?String(r.s):null);if(ns)rec.s=ns;}if(r.y)rec.y=Math.max(0,cNum(r.y));if(r.a!==undefined&&r.i===undefined)rec.a=r.a;return rec;}).filter(Boolean);}
+        if(r.s!=null){const ns=(subMap[ni]||{})[String(r.s)]||(ID_RE.test(String(r.s))?String(r.s):null);if(ns)rec.s=ns;}if(r.y)rec.y=Math.max(0,cNum(r.y));if(typeof r.nm==='string'&&r.nm.trim())rec.nm=cStr(r.nm.trim(),40);if(r.a!==undefined&&r.i===undefined)rec.a=r.a;return rec;}).filter(Boolean);}
     if(m.plan&&typeof m.plan==='object'){o.plan={};for(const k in m.plan){if(!DAY_RE.test(k)||!Array.isArray(m.plan[k]))continue;
       const ps=m.plan[k].filter(q=>q&&typeof q==='object').slice(0,30).map(q=>{const ni=mapI(q.i);if(!ni)return null;const r={i:ni,q:Math.min(99,Math.max(1,Math.round(cNum(q.q)||1)))};if(q.s!=null){const ns=(subMap[ni]||{})[String(q.s)]||(ID_RE.test(String(q.s))?String(q.s):null);if(ns)r.s=ns;}return r;}).filter(Boolean);
       if(ps.length)o.plan[k]=ps;}}
@@ -297,16 +297,16 @@ function logBlock(k){
   if(!S.items.length)return `<div class="card"><div class="iname">${ttl}</div><div class="sub" style="margin-top:6px">項目設定で項目（例：PayPayカード）と1件あたりのポイントを設定すると、ここで記録できます。</div><button class="btn ghost" data-tab="set">項目を設定する</button></div>`;
   let tot=0;
   const rows=L.map(r=>{const it=S.items.find(x=>x.id===r.i);if(!it)return '';const pp=logPt(it,r),py=pyOf(it),p=recPts(it,r);tot+=p;
-    return `<div class="drow"><div><b>${logName(it,r)}</b> ${r.q}${esc(it.unit||'')}${r.y?`<span class="sub">（${fmt(r.y)}円）</span>`:''}</div><div class="flex"><span class="sub">${py>0?`${fmt(Math.floor(Number(r.y||0)/py))}×${fmt(pp)}pt＝`:`${r.q}×${fmt(pp)}pt＝`}</span><b>${fmt(p)}pt</b><button class="mini" data-a="dellog" data-k="${k}" data-r="${r.id}">✕</button></div></div>`}).join('');
-  const sel=S.items.some(a=>a.id===lastAct)?lastAct:S.items[0].id;
+    return `<div class="drow"><div><b>${logName(it,r)}</b>${r.nm?` ${esc(r.nm)}`:''} ${r.y?`<span class="sub">${fmt(r.y)}円</span>`:`${r.q}${esc(it.unit||'')}`}</div><div class="flex"><span class="sub" style="white-space:nowrap">${py>0?`${fmt(Math.floor(Number(r.y||0)/py))}×${fmt(pp)}pt＝`:`${r.q}×${fmt(pp)}pt＝`}</span><b>${fmt(p)}pt</b><button class="mini" data-a="dellog" data-k="${k}" data-r="${r.id}">✕</button></div></div>`}).join('');
+  const sel=S.items.some(a=>a.id===lastAct)?lastAct:S.items[0].id,selIt=S.items.find(x=>x.id===sel),amtM=isYen(selIt,'cut')||pyOf(selIt)>0;
   return `<div class="card">
     <div class="between" style="align-items:center"><div class="iname">${ttl}</div><div style="text-align:right"><div class="big" style="font-size:26px;color:var(--acc)">${fmt(tot)}<small>pt</small></div></div></div>
     ${ptLine(ym)}
     <div class="flex" style="margin-top:10px;flex-wrap:wrap">
       <select id="la" class="sel" style="flex:2">${S.items.map(a=>`<option value="${a.id}" ${a.id===sel?'selected':''}>${esc(a.name||'名前なし')}</option>`).join('')}</select>
       ${(()=>{const it=S.items.find(x=>x.id===sel),sb=subsOf(it);if(!sb.length)return '';const ss=sb.some(x=>x.id===lastSub)?lastSub:sb[0].id;return `<select id="ls" class="sel" style="flex:2">${sb.map(x=>`<option value="${x.id}" ${x.id===ss?'selected':''}>${esc(x.name||'種類')}</option>`).join('')}</select>`;})()}
-      ${(isYen(S.items.find(x=>x.id===sel),'cut')||pyOf(S.items.find(x=>x.id===sel))>0)?`<input id="ly" class="sel" type="number" inputmode="numeric" placeholder="金額（円）" style="flex:2;width:0">`:''}
-      <select id="lq" class="sel" style="flex:1">${Array.from({length:10},(_,i)=>`<option value="${i+1}" ${i+1===lastQty?'selected':''}>${i+1}</option>`).join('')}</select>
+      ${amtM?`</div><div class="flex" style="margin-top:8px"><input id="lnm" class="sel" type="text" maxlength="40" placeholder="名称（例：ケース）" style="flex:3;width:0"><input id="ly" class="sel" type="number" inputmode="numeric" placeholder="金額（円）" style="flex:2;width:0"><input type="hidden" id="lq" value="1">`
+      :`<select id="lq" class="sel" style="flex:1">${Array.from({length:10},(_,i)=>`<option value="${i+1}" ${i+1===lastQty?'selected':''}>${i+1}</option>`).join('')}</select>`}
       <button class="mini" data-a="addlog" data-k="${k}" style="height:44px;padding:0 14px;background:var(--acc);color:#fff;border:0;font-weight:700">追加</button>
     </div>
     <div id="lprev" class="sub" style="margin-top:6px"></div>
@@ -544,7 +544,7 @@ function exportTables(ym){
     day.push([k,'日月火水木金土'[dow(k)],m.off.includes(k)?'休':'',...cols.map(c=>c.f(k)),p]);}
   day.push(['合計','','',...cols.map(c=>{let t=0;for(let d=1;d<=n;d++)t+=c.f(dkey(ym,d));return t;}),tp]);
   const rec=[['日付','項目','種類','数','単位','ポイント','金額（円）']];
-  Object.keys(logs).sort().forEach(k=>logs[k].forEach(r=>{const it=S.items.find(x=>x.id===r.i);if(!it)return;const sb=subsOf(it).find(x=>x.id===r.s);rec.push([k,it.name,sb?sb.name:'',r.q,it.unit||'',recPts(it,r),r.y||'']);}));
+  Object.keys(logs).sort().forEach(k=>logs[k].forEach(r=>{const it=S.items.find(x=>x.id===r.i);if(!it)return;const sb=subsOf(it).find(x=>x.id===r.s);rec.push([k,it.name,sb?sb.name+(r.nm?' '+r.nm:''):(r.nm||''),r.q,it.unit||'',recPts(it,r),r.y||'']);}));
   const safe=v=>typeof v==='string'&&/^[=+\-@\t\r]/.test(v)?"'"+v:v;
   const fix=rows=>rows.map(r=>r.map(safe));
   return{sum:fix(sum),day:fix(day),rec:fix(rec)};
@@ -1448,7 +1448,7 @@ $app.addEventListener('click',e=>{
   if(a==='prev'||a==='next'){const[y,mo]=view.ym.split('-').map(Number);const d=new Date(y,mo-1+(a==='next'?1:-1),1);view.ym=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;render();return;}
   if(a==='inc'||a==='dec'){const m=ensure(view.ym);const cur=Number((m.entries[todayKey]||{})[id]||0);setEntry(m,todayKey,id,Math.max(0,cur+(a==='inc'?1:-1)));changed();render();return;}
   if(a==='addlog'){const k=t.dataset.k,m=ensure(k.slice(0,7)),iid=document.getElementById('la').value,q=Number(document.getElementById('lq').value),ls=document.getElementById('ls'),sid=ls?ls.value:null;if(!S.items.some(x=>x.id===iid))return;const ly=document.getElementById('ly'),yv=ly?Number(ly.value):0;if(ly&&!(yv>0)){ly.style.borderColor='var(--bad)';ly.focus();return;}lastAct=iid;lastQty=q;if(sid)lastSub=sid;
-    m.logs=m.logs||{};const rec={id:uid(),i:iid,q};if(sid)rec.s=sid;if(yv>0)rec.y=yv;(m.logs[k]=m.logs[k]||[]).push(rec);
+    m.logs=m.logs||{};const rec={id:uid(),i:iid,q};if(sid)rec.s=sid;if(yv>0)rec.y=yv;const lnm=document.getElementById('lnm');if(lnm&&lnm.value.trim())rec.nm=lnm.value.trim().slice(0,40);(m.logs[k]=m.logs[k]||[]).push(rec);
     setEntry(m,k,iid,Number((m.entries[k]||{})[iid]||0)+q);changed();render();return;}
   if(a==='dellog'){const k=t.dataset.k,m=ensure(k.slice(0,7)),L=(m.logs||{})[k]||[],i=L.findIndex(r=>r.id===t.dataset.r);if(i<0)return;const r=L[i];L.splice(i,1);if(!L.length)delete m.logs[k];
     setEntry(m,k,r.i,Math.max(0,Number((m.entries[k]||{})[r.i]||0)-r.q));changed();render();return;}
