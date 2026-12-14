@@ -87,6 +87,10 @@ button{font:inherit;cursor:pointer}
 .nut .kcal b{font-size:22px;font-weight:700}
 .nut .kcal span{font-size:12px;color:var(--sub);margin-left:2px}
 .nut .lb{font-size:10px;letter-spacing:.1em;color:var(--acc);font-weight:600}
+.nhead .lb{display:block;white-space:nowrap}
+.sw{display:flex;background:#fff;border:1px solid var(--pink);border-radius:999px;padding:2px;margin-top:6px}
+.sw button{flex:1;border:none;background:none;font-size:11px;padding:3px 0;border-radius:999px;color:var(--acc)}
+.sw button.on{background:var(--pink);color:#fff;font-weight:700}
 .nut .r{display:flex;font-size:12px;padding:3px 0;gap:4px}
 .nut .r span:first-child{flex:1;color:#5c554f;word-break:break-word}
 .nut .r span:last-child{font-weight:600;white-space:nowrap}
@@ -200,6 +204,11 @@ function dropURL(id){if(urlCache[id]){URL.revokeObjectURL(urlCache[id]);delete u
 function shrink(file){return new Promise((res,rej)=>{const img=new Image();const u=URL.createObjectURL(file);img.onload=()=>{const m=1280,s=Math.min(1,m/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(),'image/jpeg',.85)};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
 
 const recipe=id=>db.recipes.find(r=>r.id===id);
+// 栄養の表示：主要（たんぱく質・脂質・炭水化物・食塩相当量）だけ／すべて
+const MAIN_NUT=['たんぱく質','脂質','炭水化物','食塩相当量'];
+const nutMode=()=>{try{return localStorage.getItem('recipe_nutmode')||'all'}catch(e){return 'all'}};
+const hasMore=nut=>nut.some(n=>MAIN_NUT.includes(n.n))&&nut.some(n=>!MAIN_NUT.includes(n.n));
+const shownNut=nut=>nutMode()==='main'&&hasMore(nut)?nut.filter(n=>MAIN_NUT.includes(n.n)):nut;
 const amt=i=>{const q=(i.q||'').trim(),u=i.u||'';if(!q)return u;return /^(大さじ|小さじ|カップ)$/.test(u)?u+q:q+u};
 const crumbs=r=>(r.cat||[]).filter(Boolean);
 
@@ -310,7 +319,7 @@ let checks={rid:null,ing:new Set(),step:new Set()};
 async function viewRecipe(rid){
   const r=recipe(rid);
   if(checks.rid!==rid)checks={rid,ing:new Set(),step:new Set()};
-  const c=crumbs(r),ings=r.ings||[],steps=r.steps||[],nut=r.nut||[];
+  const c=crumbs(r),ings=r.ings||[],steps=r.steps||[],allNut=r.nut||[],canSw=hasMore(allNut),nut=shownNut(allNut);
   const hasNut=r.kcal||nut.length;
   $('#app').innerHTML=`
   <header><div class="top"><button class="back" id="bk">‹ 一覧</button><div class="sp"></div><button class="link" id="ed">編集</button></div></header>
@@ -327,7 +336,7 @@ async function viewRecipe(rid){
       <div class="sec-h"><h2 class="serif">材料</h2><span class="en">INGREDIENTS</span><span class="sp"></span>${r.serv?`<span class="small">${esc(r.serv)}人前</span>`:''}</div>
       <div class="mat">
         <div class="ings">${ings.length?ings.map((i,k)=>`<div class="ing ${checks.ing.has(k)?'done':''}" data-i="${k}"><span class="dot"></span><span class="n">${esc(i.n)}</span><span class="a">${esc(amt(i))}</span></div>`).join(''):'<div class="ing" style="color:var(--sub);cursor:default">材料はまだありません</div>'}</div>
-        ${hasNut?`<div class="nut"><div class="lb">栄養・1人前</div><div class="kcal">${r.kcal?`<b>${esc(r.kcal)}</b><span>kcal</span>`:'<span>— kcal</span>'}</div>${nut.map(n=>`<div class="r"><span>${esc(n.n)}</span><span>${esc(n.v)}${esc(n.u)}</span></div>`).join('')}</div>`:''}
+        ${hasNut?`<div class="nut"><div class="nhead"><span class="lb">栄養・1人前</span>${canSw?`<span class="sw"><button data-nm="main" class="${nutMode()==='main'?'on':''}">主要</button><button data-nm="all" class="${nutMode()==='all'?'on':''}">すべて</button></span>`:''}</div><div class="kcal">${r.kcal?`<b>${esc(r.kcal)}</b><span>kcal</span>`:'<span>— kcal</span>'}</div>${nut.map(n=>`<div class="r"><span>${esc(n.n)}</span><span>${esc(n.v)}${esc(n.u)}</span></div>`).join('')}</div>`:''}
       </div>
       ${ings.length?'<div class="hint">材料をタップすると用意できた印がつきます</div>':''}
       ${r.nutCalc&&hasNut?'<div class="hint">栄養は「日本食品標準成分表（八訂）増補2023年」から計算した目安です</div>':''}
@@ -341,6 +350,7 @@ async function viewRecipe(rid){
   $('#bk').onclick=()=>go('/');
   $('#ed').onclick=()=>go('/e/'+rid);
   $('#savePic').onclick=()=>saveAsPhoto(r);
+  $$('[data-nm]').forEach(b=>b.onclick=()=>{try{localStorage.setItem('recipe_nutmode',b.dataset.nm)}catch(e){}const y=scrollY;viewRecipe(rid).then(()=>scrollTo(0,y))});
   $$('.path a').forEach(a=>a.onclick=e=>{e.preventDefault();const k=+a.dataset.lv;state.q='';state.c1=c[0]||'';state.c2=k>=1?c[1]||'':'';state.c3=k>=2?c[2]||'':'';go('/')});
   $$('[data-i]').forEach(e=>e.onclick=()=>{const k=+e.dataset.i;checks.ing.has(k)?checks.ing.delete(k):checks.ing.add(k);e.classList.toggle('done')});
   $$('[data-s]').forEach(e=>e.onclick=()=>{const k=+e.dataset.s;checks.step.has(k)?checks.step.delete(k):checks.step.add(k);e.classList.toggle('done')});
@@ -517,7 +527,7 @@ async function drawRecipe(ctx,r,img,W){
   }
   const head=(t,en,right)=>{y+=36;ctx.fillStyle=C.pink;rr(ctx,P,y+4,9,46,4);ctx.fill();f(40,700);ctx.fillStyle=C.ink;ctx.fillText(t,P+26,y);const w=ctx.measureText(t).width;f(20,700);ctx.fillStyle=C.org;ctx.fillText(en,P+26+w+20,y+18);if(right){f(26);ctx.fillStyle=C.sub;const rw=ctx.measureText(right).width;ctx.fillText(right,P+IN-rw,y+14)}y+=76};
   // 材料＋栄養
-  const ings=r.ings||[],nut=r.nut||[],hasNut=r.kcal||nut.length;
+  const ings=r.ings||[],nut=shownNut(r.nut||[]),hasNut=r.kcal||nut.length;
   if(ings.length||hasNut){
     head('材料','INGREDIENTS',r.serv?r.serv+'人前':'');
     const NW=hasNut?330:0,GW=hasNut?IN-NW-24:IN;
