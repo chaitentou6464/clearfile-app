@@ -3,11 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>レシピ帳</title>
-<link rel="manifest" href="manifest.webmanifest?v=1">
-<link rel="apple-touch-icon" href="apple-touch-icon-v1.png">
+<title>レシピノート</title>
+<link rel="manifest" href="manifest.webmanifest?v=2">
+<link rel="apple-touch-icon" href="apple-touch-icon-v2.png">
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="レシピノート">
 <style>
 :root{--bg:#fff;--card:#fff;--ink:#5b4b50;--sub:#b5a5aa;--line:#f7e4e9;--fill:#fff3f5;--pink:#f38fa9;--pink2:#ffe7ed;--org:#f8a66e;--org2:#fff0e5;--acc:#ee7f9c;--acc2:#ffe7ed}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -197,8 +198,8 @@ function viewHome(){
   $('#app').innerHTML=`
   <header>
     <div class="top"><div class="sp"></div><button class="icon-btn" id="more" aria-label="メニュー">⋯</button></div>
-    <p class="eyebrow">MY RECIPE BOOK</p>
-    <h1 class="serif">レシピ帳</h1>
+    <p class="eyebrow">MY RECIPE NOTE</p>
+    <h1 class="serif">レシピノート</h1>
     <div class="search"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="7" cy="7" r="5.2" fill="none" stroke="#f38fa9" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="#f38fa9" stroke-width="1.6" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="料理名・材料・時間・栄養などでさがす" value="${esc(state.q)}"></div>
     <div class="filters"><select id="c1"></select><select id="c2"></select><select id="c3"></select></div>
   </header>
@@ -420,7 +421,7 @@ function menuSheet(){
   s.querySelector('#exp').onclick=async()=>{
     const photos={};
     for(const r of db.recipes)if(r.photo){const b=await pGet(r.id);if(b)photos[r.id]=await toData(b)}
-    const d=new Date(),name=`レシピ帳_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;
+    const d=new Date(),name=`レシピノート_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;
     const blob=new Blob([JSON.stringify({app:'recipe',v:2,recipes:db.recipes,photos})],{type:'application/json'});
     const file=new File([blob],name,{type:'application/json'});
     try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e.name==='AbortError')return}

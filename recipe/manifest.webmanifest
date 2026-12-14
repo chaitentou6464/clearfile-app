@@ -1,7 +1,7 @@
 {
   "id": "./index.html",
-  "name": "レシピ帳",
-  "short_name": "レシピ帳",
+  "name": "レシピノート",
+  "short_name": "レシピノート",
   "description": "食材ごとにレシピ（材料・作り方）を保存するアプリ",
   "lang": "ja",
   "start_url": "./index.html",
@@ -10,8 +10,8 @@
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
   "icons": [
-    {"src": "icon-192-v1.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "icon-512-v1.png", "sizes": "512x512", "type": "image/png"},
-    {"src": "maskable-512-v1.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {"src": "icon-192-v2.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512-v2.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "maskable-512-v2.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
   ]
 }
