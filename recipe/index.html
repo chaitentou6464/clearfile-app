@@ -853,47 +853,73 @@ function wrap(ctx,text,maxW){
 function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
 const loadImg=u=>new Promise(res=>{if(!u)return res(null);const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=u});
 async function drawRecipe(ctx,r,img,W){
-  const P=64,IN=W-P*2,NC=W>=1300?3:2;   // 横幅が広いときは3列
+  const P=64,IN=W-P*2;
   const C={ink:'#5b4b50',sub:'#b5a5aa',pink:'#f38fa9',pink2:'#ffe7ed',org:'#f8a66e',org2:'#fff0e5',line:'#f7e4e9',fill:'#fff3f5'};
   const f=(sz,w)=>ctx.font=`${w||400} ${sz}px ${FONT}`;
   ctx.textBaseline='top';
   let y=P;
-  f(24,700);ctx.fillStyle=C.org;ctx.fillText('MY RECIPE NOTE',P,y);y+=50;
+  // 上：アプリ名
+  f(24,700);ctx.fillStyle=C.org;ctx.fillText('MY RECIPE NOTE',P,y);y+=56;
+  // 写真（右上）とタイトル（左）
+  const PH=300,hasPh=!!img;
+  const tw=hasPh?IN-PH-36:IN;
   f(60,700);ctx.fillStyle=C.ink;
-  wrap(ctx,r.title||'（名前なし）',IN).forEach(l=>{ctx.fillText(l,P,y);y+=78});
-  y+=8;ctx.fillStyle=C.pink;ctx.fillRect(P,y,IN,4);y+=30;
-  const PH=300,hasPh=!!img,tw=hasPh?IN-PH-36:IN;let ty=y;
+  const tl=wrap(ctx,r.title||'（名前なし）',tw);
+  let ty=y;tl.forEach(l=>{ctx.fillText(l,P,ty);ty+=78});
+  // 人前・時間・kcal
+  ty+=12;
   const chips=[r.serv?r.serv+' 人前':'',r.time?'⏱ '+r.time:'',r.kcal?r.kcal+' kcal':''].filter(Boolean);
   f(30,700);let cx=P;
   chips.forEach(t=>{const w=ctx.measureText(t).width+44;if(cx+w>P+tw){cx=P;ty+=70}ctx.fillStyle=C.org2;rr(ctx,cx,ty,w,56,28);ctx.fill();ctx.fillStyle='#d9814a';ctx.fillText(t,cx+22,ty+12);cx+=w+14});
-  if(chips.length)ty+=76;
+  if(chips.length)ty+=56;
+  if(hasPh){
+    const x=P+IN-PH;ctx.save();rr(ctx,x,y,PH,PH,36);ctx.clip();
+    const s=Math.max(PH/img.width,PH/img.height),w=img.width*s,h=img.height*s;
+    ctx.drawImage(img,x+(PH-w)/2,y+(PH-h)/2,w,h);ctx.restore();
+  }
+  y=Math.max(ty,hasPh?y+PH:0)+40;
+  // 項目
   const c=(r.cat||[]).filter(Boolean);
-  if(c.length){let x=P;c.forEach((t,k)=>{f(28,700);const w=ctx.measureText(t).width+40;if(x+w>P+tw){x=P;ty+=66}ctx.fillStyle=C.pink2;rr(ctx,x,ty,w,54,27);ctx.fill();ctx.fillStyle='#ee7f9c';ctx.fillText(t,x+20,ty+11);x+=w;if(k<c.length-1){ctx.fillStyle=C.org;ctx.fillText('›',x+10,ty+10);x+=38}});ty+=54}
-  if(hasPh){const x=P+IN-PH;ctx.save();rr(ctx,x,y,PH,PH,36);ctx.clip();const s=Math.max(PH/img.width,PH/img.height),w=img.width*s,h=img.height*s;ctx.drawImage(img,x+(PH-w)/2,y+(PH-h)/2,w,h);ctx.restore()}
-  y=Math.max(ty,hasPh?y+PH:0)+10;
+  if(c.length){
+    ctx.fillStyle=C.line;ctx.fillRect(P,y,IN,3);y+=32;
+    f(26);ctx.fillStyle=C.sub;ctx.fillText('項目',P,y+12);let x=P+80;
+    c.forEach((t,k)=>{f(28,700);const w=ctx.measureText(t).width+40;if(x+w>P+IN){x=P+80;y+=66}ctx.fillStyle=C.pink2;rr(ctx,x,y,w,54,27);ctx.fill();ctx.fillStyle='#ee7f9c';ctx.fillText(t,x+20,y+11);x+=w;
+      if(k<c.length-1){f(28,700);ctx.fillStyle=C.org;ctx.fillText('›',x+10,y+10);x+=38}});
+    y+=54+20;
+  }
   const head=(t,en,right)=>{y+=36;ctx.fillStyle=C.pink;rr(ctx,P,y+4,9,46,4);ctx.fill();f(40,700);ctx.fillStyle=C.ink;ctx.fillText(t,P+26,y);const w=ctx.measureText(t).width;f(20,700);ctx.fillStyle=C.org;ctx.fillText(en,P+26+w+20,y+18);if(right){f(26);ctx.fillStyle=C.sub;const rw=ctx.measureText(right).width;ctx.fillText(right,P+IN-rw,y+14)}y+=76};
-  const ings=r.ings||[],nut=shownNut(r.nut||[]);
-  if(ings.length){
+  // 材料＋栄養
+  const ings=r.ings||[],nut=shownNut(r.nut||[]),hasNut=r.kcal||nut.length;
+  if(ings.length||hasNut){
     head('材料','INGREDIENTS',r.serv?r.serv+'人前':'');
-    const CW=(IN-40-30*(NC-1))/NC,NR=Math.ceil(ings.length/NC),rowsH=NR*60+24;
-    ctx.fillStyle='#fff';ctx.strokeStyle=C.line;ctx.lineWidth=3;rr(ctx,P,y,IN,rowsH,30);ctx.fill();ctx.stroke();
-    ings.forEach((i,k)=>{const col=k%NC,row=Math.floor(k/NC),x=P+20+col*(CW+30),iy=y+12+row*60;
-      ctx.fillStyle=C.pink;ctx.beginPath();ctx.arc(x+8,iy+30,6,0,7);ctx.fill();
-      f(26);ctx.fillStyle=C.sub;const a=amt(i),aw=ctx.measureText(a).width;ctx.fillText(a,x+CW-aw,iy+16);
-      f(28);ctx.fillStyle=C.ink;let n=i.n;while(ctx.measureText(n).width>CW-aw-40&&n.length>1)n=n.slice(0,-1);if(n!==i.n)n=n.slice(0,-1)+'…';ctx.fillText(n,x+24,iy+14);
-      if(row<NR-1){ctx.strokeStyle=C.line;ctx.setLineDash([8,8]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,iy+60);ctx.lineTo(x+CW,iy+60);ctx.stroke();ctx.setLineDash([])}});
-    y+=rowsH+20;
+    const NW=hasNut?(dailyRef()?360:330):0,GW=hasNut?IN-NW-24:IN;
+    // 材料の高さを先に計算
+    f(32);const rows=ings.map(i=>{const a=amt(i);f(28);const aw=ctx.measureText(a).width;f(32);return {l:wrap(ctx,i.n,GW-60-aw-24),a}});
+    const gh=Math.max(80,rows.reduce((h,x)=>h+x.l.length*44+32,0)+16);
+    const kp=r.kcal?pctOf('kcal',r.kcal):null;let nh=0;if(hasNut){nh=24+30+80+20+nut.length*48+20+(kp!=null?30:0)}
+    const top=y;
+    if(ings.length){
+      ctx.fillStyle='#fff';ctx.strokeStyle=C.line;ctx.lineWidth=3;rr(ctx,P,top,GW,gh,30);ctx.fill();ctx.stroke();
+      let iy=top+24;
+      rows.forEach((x,k)=>{ctx.fillStyle=C.pink;ctx.beginPath();ctx.arc(P+34,iy+22,7,0,7);ctx.fill();
+        f(32);ctx.fillStyle=C.ink;x.l.forEach((l,j)=>ctx.fillText(l,P+56,iy+4+j*44));
+        f(28);ctx.fillStyle=C.sub;const aw=ctx.measureText(x.a).width;ctx.fillText(x.a,P+GW-28-aw,iy+7);
+        iy+=x.l.length*44+32;
+        if(k<rows.length-1){ctx.strokeStyle=C.line;ctx.setLineDash([8,8]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(P+28,iy-16);ctx.lineTo(P+GW-28,iy-16);ctx.stroke();ctx.setLineDash([])}
+      });
+    }
+    if(hasNut){
+      const nx=P+IN-NW;ctx.fillStyle=C.fill;ctx.strokeStyle=C.pink;ctx.lineWidth=3;rr(ctx,nx,top,NW,nh,30);ctx.fill();ctx.stroke();
+      let ny=top+24;f(22,700);ctx.fillStyle='#ee7f9c';ctx.fillText('栄養・1人前',nx+26,ny);ny+=38;
+      f(64,700);ctx.fillStyle=C.org;const kt=r.kcal||'—';const kw=ctx.measureText(kt).width;f(26);const uw=ctx.measureText('kcal').width;
+      f(64,700);ctx.fillText(kt,nx+NW-26-uw-8-kw,ny);f(26);ctx.fillStyle=C.sub;ctx.fillText('kcal',nx+NW-26-uw,ny+34);ny+=80;
+      if(kp!=null){f(20,700);ctx.fillStyle='#ee7f9c';const t=`1日の目安の${kp}%`;ctx.fillText(t,nx+NW-26-ctx.measureText(t).width,ny-6);ny+=30}
+      ctx.strokeStyle=C.pink;ctx.setLineDash([8,8]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(nx+24,ny);ctx.lineTo(nx+NW-24,ny);ctx.stroke();ctx.setLineDash([]);ny+=20;
+      const ref=dailyRef(),fs=ref?23:26;nut.forEach(n=>{f(fs);ctx.fillStyle=C.ink;ctx.fillText(n.n,nx+24,ny+(26-fs)/2);let rx=nx+NW-24;if(ref){const p=pctOf(n.n,n.v);if(p!=null){f(19,700);ctx.fillStyle='#ee7f9c';const t=p+'%';ctx.fillText(t,rx-ctx.measureText(t).width,ny+4);rx-=54}}f(fs,700);ctx.fillStyle=C.ink;const v=n.v+n.u,vw=ctx.measureText(v).width;ctx.fillText(v,rx-vw,ny);ny+=48});
+    }
+    y=top+Math.max(ings.length?gh:0,nh)+10;
   }
-  if(r.kcal||nut.length){
-    const rows=Math.ceil(nut.length/NC),h=90+(rows?rows*46+20:0);
-    ctx.fillStyle=C.fill;ctx.strokeStyle=C.pink;ctx.lineWidth=3;rr(ctx,P,y,IN,h,30);ctx.fill();ctx.stroke();
-    f(24,700);ctx.fillStyle='#ee7f9c';ctx.fillText('栄養・1人前',P+30,y+32);
-    f(56,700);ctx.fillStyle=C.org;const kt=r.kcal||'—';f(26);const uw=ctx.measureText('kcal').width;f(56,700);const kw=ctx.measureText(kt).width;ctx.fillText(kt,P+IN-30-uw-8-kw,y+16);f(26);ctx.fillStyle=C.sub;ctx.fillText('kcal',P+IN-30-uw,y+42);
-    {const pc=r.kcal?pctOf('kcal',r.kcal):null;if(pc!=null){f(24,700);ctx.fillStyle='#ee7f9c';const t=`1日の目安の${pc}%`,tw=ctx.measureText(t).width;ctx.fillText(t,P+IN-30-uw-8-kw-24-tw,y+42)}}
-    if(rows){ctx.strokeStyle=C.pink;ctx.setLineDash([8,8]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(P+24,y+90);ctx.lineTo(P+IN-24,y+90);ctx.stroke();ctx.setLineDash([]);
-      const CW=(IN-60-40*(NC-1))/NC;nut.forEach((n,k)=>{const x=P+30+(k%NC)*(CW+40),ny=y+106+Math.floor(k/NC)*46;f(26);ctx.fillStyle=C.ink;ctx.fillText(n.n,x,ny);const pc=pctOf(n.n,n.v);let px=x+CW;if(pc!=null){f(22,700);ctx.fillStyle='#ee7f9c';const t=pc+'%',tw=ctx.measureText(t).width;ctx.fillText(t,px-tw,ny+3);px-=78}f(26,700);ctx.fillStyle=C.ink;const v=n.v+n.u,vw=ctx.measureText(v).width;ctx.fillText(v,px-vw,ny)})}
-    y+=h+10;
-  }
+  // 作り方
   const steps=r.steps||[];
   if(steps.length){
     head('作り方','STEPS');
@@ -905,6 +931,7 @@ async function drawRecipe(ctx,r,img,W){
       if(k<steps.length-1){ctx.fillStyle=C.line;ctx.fillRect(P,y-12,IN,2)}
     });
   }
+  // 下：アプリ名
   y+=40;ctx.fillStyle=C.line;ctx.fillRect(P,y,IN,3);y+=28;
   f(24,700);ctx.fillStyle=C.pink;const ft='レシピノート',fw=ctx.measureText(ft).width;ctx.fillText(ft,(W-fw)/2,y);y+=34+P;
   return y;
@@ -913,7 +940,7 @@ async function saveAsPhoto(r){
   const btn=$('#savePic'),label=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='画像を作っています…'}
   try{
     const img=r.photo?await loadImg(await photoURL(r.id)):null;
-    const W=1440;
+    const W=1080;
     const m=document.createElement('canvas').getContext('2d');m.canvas.width=W;m.canvas.height=10;
     const H=Math.ceil(await drawRecipe(m,r,img,W));
     const cv=document.createElement('canvas');cv.width=W;cv.height=H;
