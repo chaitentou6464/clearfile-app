@@ -153,7 +153,7 @@ button{font:inherit;cursor:pointer}
 #sug .h{font-size:10px;color:var(--sub);padding:6px 12px 2px;background:var(--fill)}
 /* 項目設定 */
 .tabs{display:flex;background:var(--fill);border-radius:999px;padding:3px;margin-top:12px}
-.tabs button{flex:1;border:none;background:none;padding:8px;border-radius:999px;color:var(--acc);font-size:14px}
+.tabs button{flex:1;border:none;background:none;padding:8px 2px;border-radius:999px;color:var(--acc);font-size:13px}
 .tabs button.on{background:#fff;box-shadow:0 2px 8px rgba(243,143,169,.25);font-weight:700}
 .c1{border:1px solid var(--line);border-radius:16px;margin-bottom:10px;overflow:hidden}
 .c1>.row{display:flex;align-items:center;gap:8px;padding:12px 14px;background:var(--fill);font-weight:700}
@@ -243,6 +243,10 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._);t._=setTimeout(()=>t.classList.remove('on'),1800)}
 // 名前をくらべやすくする（全角半角・カタカナ→ひらがな・記号なし）
+// 自分で追加した単位：db.units=[{n:'つまみ',g:1}]（g＝どの材料でも同じ重さなら。空なら材料ごとに設定）
+const myUnits=()=>(db&&db.units||[]).map(u=>u.n);
+const allUnits=()=>[...UNITS,...myUnits().filter(u=>!UNITS.includes(u))];
+const cUnits=()=>[...CUNITS,...myUnits().filter(u=>!CUNITS.includes(u)&&!/^(g|kg|ml|L|cc|大さじ|小さじ)$/.test(u))];
 const MARKS=['○','◎','●','☆','★','□','■','△','▲','◇','◆','♡'];
 // 全角の数字・記号を半角に（数字は半角でそろえる）
 const hw=t=>String(t??'').replace(/[０-９Ａ-Ｚａ-ｚ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/．/g,'.').replace(/／/g,'/').replace(/％/g,'%').replace(/～/g,'〜');
@@ -330,7 +334,8 @@ function toGram(m,q,u){
     case '大さじ':return q*(m.conv['大さじ']||sp);case '小さじ':return q*(m.conv['小さじ']||sp/3);
     case 'カップ':return q*(m.conv['カップ']||sp*200/15);
   }
-  return m.conv&&m.conv[u]?q*m.conv[u]:null;
+  if(m.conv&&m.conv[u])return q*m.conv[u];
+  const cu=(db.units||[]).find(x=>x.n===u);return cu&&cu.g?q*cu.g:null;
 }
 // 材料1つが、材料の「基準量」の何倍か（少々などは0、わからなければ null）
 function factorOf(m,qs,u){
@@ -611,11 +616,16 @@ async function viewEdit(id){
     const c=calcRecipe(d);$('#kc').textContent=c.kcal||'—';
     $('#ingWarn').textContent=c.miss?`計算に入っていない材料が${c.miss}つあります`:'';
   };
-  const unitOpts=cur=>{const l=UNITS.includes(cur)||!cur?UNITS:[...UNITS,cur];return l.map(u=>`<option value="${esc(u)}" ${u===cur?'selected':''}>${esc(u)}</option>`).join('')};
+  const unitOpts=cur=>{const A=allUnits(),l=A.includes(cur)||!cur?A:[...A,cur];return l.map(u=>`<option value="${esc(u)}" ${u===cur?'selected':''}>${esc(u)}</option>`).join('')+'<option value="__add">＋ 単位を追加…</option>'};
   const drawIng=()=>{
     $('#ingBox').innerHTML=d.ings.map((i,k)=>`<div class="ingwrap"><div class="erow"><select class="mk ${i.mk?'on':''}" aria-label="マーク"><option value="">・</option>${MARKS.map(m=>`<option ${i.mk===m?'selected':''}>${m}</option>`).join('')}</select><input class="n" data-k="${k}" placeholder="${k===0?'材料名を入力（例：にんじん）':'材料'}" value="${esc(i.n)}" autocomplete="off"><input class="q" inputmode="decimal" placeholder="1" value="${esc(i.q)}"><select class="u">${unitOpts(i.u||'g')}</select><button class="mini x" data-di="${k}" aria-label="削除">✕</button></div><div class="ist" data-st="${k}"></div></div>`).join('');
     $$('[data-di]').forEach(b=>b.onclick=()=>{pull();d.ings.splice(+b.dataset.di,1);if(!d.ings.length)d.ings.push({n:'',q:'',u:'g'});drawIng()});
-    $$('#ingBox .q,#ingBox .u').forEach(el=>{el.oninput=live;el.onchange=live});
+    $$('#ingBox .q').forEach(el=>{el.oninput=live;el.onchange=live});
+    $$('#ingBox .u').forEach((el,k)=>{el.dataset.prev=el.value;el.onchange=()=>{
+      if(el.value!=='__add'){el.dataset.prev=el.value;live();return}
+      el.value=el.dataset.prev;
+      unitSheet(null,u=>{pull();d.ings[k].u=u;$$('#ingBox .u').forEach(x=>{const v=x.value;x.innerHTML=unitOpts(v)});el.innerHTML=unitOpts(u);el.dataset.prev=u;live()});
+    }});
     $$('#ingBox .mk').forEach(el=>el.onchange=()=>{el.classList.toggle('on',!!el.value);pull()});
     $$('#ingBox .n').forEach(el=>{
       const k=+el.dataset.k;
@@ -708,13 +718,13 @@ function viewSettings(){
   <header>
     <div class="top"><button class="back" id="bk">${back}</button><div class="sp"></div></div>
     <p class="eyebrow">SETTINGS</p><h1>項目設定</h1>
-    <div class="tabs"><button data-t="cat" class="${state.stab==='cat'?'on':''}">項目</button><button data-t="mat" class="${state.stab==='mat'?'on':''}">材料</button><button data-t="user" class="${state.stab==='user'?'on':''}">ユーザー</button></div>
+    <div class="tabs"><button data-t="cat" class="${state.stab==='cat'?'on':''}">項目</button><button data-t="mat" class="${state.stab==='mat'?'on':''}">材料</button><button data-t="unit" class="${state.stab==='unit'?'on':''}">単位</button><button data-t="user" class="${state.stab==='user'?'on':''}">ユーザー</button></div>
   </header>
   <main id="sbody"></main>
   <div class="bar" id="sbar"></div>`;
   $('#bk').onclick=backFromSettings;
   $$('[data-t]').forEach(b=>b.onclick=()=>{state.stab=b.dataset.t;viewSettings()});
-  if(state.stab==='mat')drawMatList();else if(state.stab==='user')drawUser();else drawCatTree();
+  if(state.stab==='mat')drawMatList();else if(state.stab==='user')drawUser();else if(state.stab==='unit')drawUnits();else drawCatTree();
 }
 function backFromSettings(){if(DRAFT)go('/e/'+(DRAFT.isNew?'new':DRAFT.d.id));else go('/')}
 function drawCatTree(){
@@ -742,6 +752,34 @@ function drawCatTree(){
     },()=>confirmSheet(`「${node.n}」を削除しますか？`,(lv<2?'下の項目も一緒に消えます。':'')+(cnt?`この項目のレシピ${cnt}品は、項目が空になります（レシピは消えません）。`:''),'削除する',()=>{
       db.recipes.filter(match).forEach(r=>{for(let k=lv;k<3;k++)r.cat[k]=''});parent.splice(p[lv],1);save();drawCatTree();toast('削除しました')}));
   });
+}
+function drawUnits(){
+  const list=db.units||(db.units=[]);
+  $('#sbody').innerHTML=`<p class="note">レシピ入力の単位のプルダウンに出ます。「1つまみ＝1g」のように、どの材料でも同じ重さの単位は重さを入れておくと栄養が計算されます。材料によって重さが違う単位（例：1房）は、材料の設定で重さを入れてください。</p>
+    <div class="lab">自分で追加した単位</div>
+    ${list.length?list.map((u,k)=>`<div class="mrow" data-u="${k}"><div class="t"><div class="nm">${esc(u.n)}</div><div class="sm">${u.g?`1${esc(u.n)}＝${u.g}g（どの材料でも）`:'重さは材料ごとに設定'}</div></div><span class="k">›</span></div>`).join(''):'<p class="note" style="margin:0 0 8px">まだありません</p>'}
+    <div class="lab">最初から入っている単位</div><p class="note" style="margin-top:0">${UNITS.join('・')}</p>`;
+  $('#sbar').innerHTML='<button class="btn pri" id="addU">＋ 単位を追加</button>';
+  $('#addU').onclick=()=>unitSheet(null,()=>drawUnits());
+  $$('[data-u]').forEach(r=>r.onclick=()=>unitSheet(+r.dataset.u,()=>drawUnits()));
+}
+// 単位の追加・編集（k=null なら追加）
+function unitSheet(k,done){
+  const list=db.units||(db.units=[]),u=k==null?{n:'',g:null}:list[k];
+  const used=k==null?0:db.recipes.filter(r=>(r.ings||[]).some(i=>i.u===u.n)).length;
+  const s=sheet(`<h3>${k==null?'単位を追加':'単位を編集'}</h3><p>例：つまみ、房、尾、ブロック、さじ</p>
+    <input id="un" placeholder="単位の名前" value="${esc(u.n)}">
+    <div class="f2" style="margin-top:10px"><span>1単位 ＝</span><input id="ug" inputmode="decimal" style="width:90px;text-align:right" value="${u.g??''}" placeholder="（なし）"><span>g（どの材料でも同じなら）</span></div>
+    <button class="btn acc" id="uok">${k==null?'追加する':'保存する'}</button>${k==null?'':`<button class="btn" id="udel" style="color:var(--red)">削除する</button>`}<button class="btn ghost" id="ux">やめる</button><p id="uerr" style="color:var(--red);margin-top:6px"></p>`);
+  const inp=s.querySelector('#un');setTimeout(()=>inp.focus(),50);
+  s.querySelector('#uok').onclick=()=>{
+    const n=hw(inp.value).trim(),g=qnum(s.querySelector('#ug').value);
+    if(!n)return;if(n==='__add'||((UNITS.includes(n)||list.some((x,j)=>j!==k&&x.n===n))))return s.querySelector('#uerr').textContent='同じ単位があります';
+    if(k==null)list.push({n,g:g||null});else{const old=u.n;u.n=n;u.g=g||null;if(old!==n){db.recipes.forEach(r=>(r.ings||[]).forEach(i=>{if(i.u===old)i.u=n}));db.mats.forEach(m=>{if(m.unit===old)m.unit=n;if(m.conv&&old in m.conv){m.conv[n]=m.conv[old];delete m.conv[old]}})}}
+    recalcAll();save();s.remove();toast(k==null?`「${n}」を追加しました`:'保存しました');done(n);
+  };
+  s.querySelector('#ux').onclick=()=>s.remove();
+  if(k!=null)s.querySelector('#udel').onclick=()=>{s.remove();confirmSheet(`「${u.n}」を削除しますか？`,used?`この単位を使っているレシピが${used}品あります。レシピの中の単位はそのまま残ります。`:'元に戻せません。','削除する',()=>{list.splice(k,1);recalcAll();save();toast('削除しました');done()})};
 }
 function drawUser(){
   const u=db.user||(db.user={nick:'',sex:'',age:'',act:'',mens:false});
@@ -808,12 +846,12 @@ function viewMat(id,qs){
   <main>
     <input class="title-in" id="mn" placeholder="材料名（例：にんじん）" value="${esc(m.n)}">
     <div class="lab">別の呼び方（あれば・「、」で区切る）</div><input id="mal" placeholder="例：人参、ニンジン" value="${esc((m.al||[]).join('、'))}">
-    <div class="lab">レシピに入れたときの単位</div><select id="mu">${UNITS.map(u=>`<option ${u===m.unit?'selected':''}>${u}</option>`).join('')}</select>
+    <div class="lab">レシピに入れたときの単位</div><select id="mu">${allUnits().map(u=>`<option ${u===m.unit?'selected':''}>${u}</option>`).join('')}</select>
     <div class="lab">重さ（単位を g になおすため）<span class="sp"></span></div>
     <div id="conv"></div><button class="add-line" id="addConv"><b>＋</b>単位の重さを追加（例：1個＝50g）</button>
     <div class="f2" style="margin-top:6px"><span>大さじ1 ＝</span><input id="ms" inputmode="decimal" style="width:80px;text-align:right" value="${m.s??''}" placeholder="15"><span>g（液体や調味料）</span></div>
     <div class="lab">栄養<span class="sp"></span><button class="golink" id="fromDb">成分表から入れる ›</button></div>
-    <div class="f2"><input id="bq" inputmode="decimal" style="width:80px;text-align:right" value="${m.base.q}"><select id="bu" style="width:110px">${UNITS.filter(u=>!/少々|適量|お好みで/.test(u)).map(u=>`<option ${u===m.base.u?'selected':''}>${u}</option>`).join('')}</select><span>あたり</span></div>
+    <div class="f2"><input id="bq" inputmode="decimal" style="width:80px;text-align:right" value="${m.base.q}"><select id="bu" style="width:110px">${allUnits().filter(u=>!/少々|適量|お好みで/.test(u)).map(u=>`<option ${u===m.base.u?'selected':''}>${u}</option>`).join('')}</select><span>あたり</span></div>
     <div class="nin" style="margin-top:10px">${NUTS.slice(0,6).map(([n,u],j)=>nIn(n,u,m.v[j],j)).join('')}</div>
     <details class="more"><summary>ほかの栄養素（ミネラル・ビタミンなど）</summary><div class="nin">${NUTS.slice(6).map(([n,u],j)=>nIn(n,u,m.v[j+6],j+6)).join('')}</div></details>
     ${m.code?`<p class="note">成分表の食品：${esc((FDB.foods.find(f=>f[0]===m.code)||[,''])[1])}（食品番号${m.code}）</p>`:''}
@@ -823,12 +861,12 @@ function viewMat(id,qs){
   function nIn(n,u,v,j){return `<label><span>${n}</span><input data-v="${j}" inputmode="decimal" value="${v?rnd(v,u==='kcal'?'kcal':u):''}" placeholder="0"><em>${u}</em></label>`}
   const drawConv=()=>{
     const e=Object.entries(m.conv||{});
-    $('#conv').innerHTML=e.map(([u,g],k)=>`<div class="convrow"><span>1</span><select data-cu="${k}">${[...new Set([...CUNITS,u])].map(x=>`<option ${x===u?'selected':''}>${x}</option>`).join('')}</select><span>＝</span><input data-cg="${k}" inputmode="decimal" value="${g}"><span>g</span><button class="mini x" data-cx="${k}">✕</button></div>`).join('')||'<p class="note" style="margin:0 0 4px">g・ml以外の単位で使うときは重さを入れてください</p>';
+    $('#conv').innerHTML=e.map(([u,g],k)=>`<div class="convrow"><span>1</span><select data-cu="${k}">${[...new Set([...cUnits(),u])].map(x=>`<option ${x===u?'selected':''}>${x}</option>`).join('')}</select><span>＝</span><input data-cg="${k}" inputmode="decimal" value="${g}"><span>g</span><button class="mini x" data-cx="${k}">✕</button></div>`).join('')||'<p class="note" style="margin:0 0 4px">g・ml以外の単位で使うときは重さを入れてください</p>';
     $$('[data-cx]').forEach(b=>b.onclick=()=>{pullConv();const k=Object.keys(m.conv)[+b.dataset.cx];delete m.conv[k];drawConv()});
   };
   const pullConv=()=>{const c={};$$('#conv .convrow').forEach(r=>{const u=r.querySelector('select').value,g=qnum(r.querySelector('input').value);if(u&&g)c[u]=g});m.conv=c};
   drawConv();
-  $('#addConv').onclick=()=>{pullConv();const u=CUNITS.find(x=>!(x in m.conv))||'個';m.conv[u]='';drawConv();const l=$$('#conv input');l[l.length-1].focus()};
+  $('#addConv').onclick=()=>{pullConv();const u=cUnits().find(x=>!(x in m.conv))||'個';m.conv[u]='';drawConv();const l=$$('#conv input');l[l.length-1].focus()};
   $('#fromDb').onclick=()=>foodPicker($('#mn').value,f=>{
     m.code=f[0];m.v=f.slice(2);m.base={q:100,u:'g'};$('#bq').value=100;$('#bu').value='g';
     $$('[data-v]').forEach(el=>{const j=+el.dataset.v;el.value=m.v[j]?rnd(m.v[j],NUTS[j][1]):''});
@@ -1002,7 +1040,7 @@ function menuSheet(){
     const photos={};
     for(const r of db.recipes)if(r.photo){const b=await pGet(r.id);if(b)photos[r.id]=await toData(b)}
     const d=new Date(),name=`レシピノート_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;
-    const blob=new Blob([JSON.stringify({app:'recipe',v:3,recipes:db.recipes,cats:db.cats,mats:db.mats,photos})],{type:'application/json'});
+    const blob=new Blob([JSON.stringify({app:'recipe',v:3,recipes:db.recipes,cats:db.cats,mats:db.mats,units:db.units||[],user:db.user||null,photos})],{type:'application/json'});
     const file=new File([blob],name,{type:'application/json'});
     try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e.name==='AbortError')return}
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
@@ -1017,7 +1055,7 @@ $('#fileIn').onchange=e=>{
     confirmSheet('今のデータを置き換えますか？',`読み込むレシピ：${d.recipes.length}品。今のレシピは消えます。`,'置き換える',async()=>{
       for(const r of db.recipes){await pDel(r.id);dropURL(r.id)}
       for(const [id,data] of Object.entries(d.photos||{})){const b=await (await fetch(data)).blob();await pPut(id,b)}
-      db={recipes:d.recipes,sampled:true,sample2:true,cats:Array.isArray(d.cats)?d.cats:null,mats:Array.isArray(d.mats)?d.mats:null};
+      db={recipes:d.recipes,sampled:true,sample2:true,cats:Array.isArray(d.cats)?d.cats:null,mats:Array.isArray(d.mats)?d.mats:null,units:Array.isArray(d.units)?d.units:[],user:d.user||db.user||null};
       if(!db.cats){db.cats=[];db.recipes.forEach(r=>addCatPath(r.cat||[]))}
       if(!db.mats)db.mats=seedMats();
       recalcAll();save();state.q=state.c1=state.c2=state.c3='';DRAFT=null;location.hash='#/';render();toast('読み込みました');
