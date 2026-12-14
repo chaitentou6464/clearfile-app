@@ -118,6 +118,7 @@ button{font:inherit;cursor:pointer}
 .unitin{display:flex;align-items:center;gap:6px}
 .unitin input{text-align:right;padding:8px 10px}
 .unitin span{font-size:12px;color:var(--sub);white-space:nowrap;width:50px}
+.unitin .tu{width:76px;flex:none;font-size:14px;padding:8px 22px 8px 10px}
 .kbox{background:var(--org2);border-radius:12px;padding:6px 10px;display:flex;align-items:baseline;gap:4px;justify-content:flex-end}
 .kbox b{font-size:20px;color:var(--org)}
 .kbox small{font-size:10px;color:#d9a07a;margin-right:auto}
@@ -262,6 +263,7 @@ function load(){
   try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){db=null}
   if(!db||!Array.isArray(db.recipes))db={recipes:[]};
   if(!db.sampled){db.recipes.push(SAMPLE());db.sampled=true;db.sample2=true}
+  {const o=db.recipes.find(r=>r.id==='sample-omurice');if(o&&(!o.steps||!o.steps.length)&&!db.sampleSteps){o.steps=SAMPLE().steps}db.sampleSteps=true}
   if(!db.sample2){const o=db.recipes.find(r=>r.id==='sample-omurice');if(o&&o.kcal==='720'){o.kcal='752'}db.sample2=true}
   if(!Array.isArray(db.cats)){db.cats=[];db.recipes.forEach(r=>addCatPath(r.cat||[]))}
   if(!Array.isArray(db.mats)&&FDB){db.mats=seedMats()}
@@ -537,7 +539,7 @@ async function viewEdit(id){
       <div class="pbox" id="pbox" role="button"></div>
       <div class="side">
         <div class="unitin"><input id="serv" inputmode="decimal" placeholder="2" value="${esc(d.serv)}"><span>人前</span></div>
-        <div class="unitin"><input id="time" placeholder="20分" value="${esc(d.time)}"><span>所要時間</span></div>
+        <div class="unitin"><input id="time" inputmode="decimal" placeholder="20" value="${esc(tSplit(d.time).n)}"><select id="timeU" class="tu"><option ${tSplit(d.time).u==='分'?'selected':''}>分</option><option ${tSplit(d.time).u==='時間'?'selected':''}>時間</option></select></div>
         <div class="kbox"><small>1人前・材料から自動</small><b id="kc">—</b><span style="font-size:12px;color:var(--sub)">kcal</span></div>
       </div>
     </div>
@@ -574,9 +576,11 @@ async function viewEdit(id){
   const grow=t=>{t.style.height='auto';t.style.height=t.scrollHeight+'px'};
   const pull=()=>{
     d.title=$('#title').value;
-    d.serv=$('#serv').value.trim();d.time=$('#time').value.trim();
-    d.ings=$$('#ingBox .ingwrap').map((r,k)=>({...(d.ings[k]||{}),n:r.querySelector('.n').value,q:r.querySelector('.q').value,u:r.querySelector('.u').value}));
-    d.steps=$$('#stepBox textarea').map(t=>t.value);
+    d.serv=$('#serv').value.trim();
+    const tn=$('#time').value.trim();d.time=tn?tn+$('#timeU').value:'';
+    // まだ画面に出ていない欄は読まない（読むと中身が消えてしまうため）
+    if($('#ingBox').children.length)d.ings=$$('#ingBox .ingwrap').map((r,k)=>({...(d.ings[k]||{}),n:r.querySelector('.n').value,q:r.querySelector('.q').value,u:r.querySelector('.u').value}));
+    if($('#stepBox').children.length)d.steps=$$('#stepBox textarea').map(t=>t.value);
   };
   // 材料の行の下に、どの材料で計算しているかを小さく出す
   const status=k=>{
@@ -636,7 +640,9 @@ async function viewEdit(id){
     $$('[data-up]').forEach(b=>b.onclick=()=>{pull();const k=+b.dataset.up;if(k>0){[d.steps[k-1],d.steps[k]]=[d.steps[k],d.steps[k-1]];drawStep()}});
     $$('[data-dn]').forEach(b=>b.onclick=()=>{pull();const k=+b.dataset.dn;if(k<d.steps.length-1){[d.steps[k+1],d.steps[k]]=[d.steps[k],d.steps[k+1]];drawStep()}});
   };
-  drawIng();drawStep();
+  drawStep();drawIng();
+  // 所要時間は数字だけ（全角は半角に）
+  $('#time').oninput=e=>{const v=z2h(e.target.value).replace(/[^0-9.]/g,'').replace(/(\..*)\./g,'$1');if(v!==e.target.value)e.target.value=v};
   $('#serv').oninput=live;
   $('#addIng').onclick=()=>{pull();d.ings.push({n:'',q:'',u:'g'});drawIng();const l=$$('#ingBox .n');l[l.length-1].focus()};
   $('#addStep').onclick=()=>{pull();d.steps.push('');drawStep();const l=$$('#stepBox textarea');l[l.length-1].focus()};
@@ -659,6 +665,12 @@ async function viewEdit(id){
     save();DRAFT=null;toast('保存しました');
     location.replace('#/r/'+d.id);
   };
+}
+// 所要時間を「数字」と「分／時間」に分ける（「1時間30分」などは分になおす）
+function tSplit(t){
+  t=z2h(t||'').replace(/\s/g,'');if(!t)return {n:'',u:'分'};
+  let m=t.match(/^約?(\d+(?:\.\d+)?)時間$/);if(m)return {n:m[1],u:'時間'};
+  const x=toMin(t);return x==null?{n:'',u:'分'}:{n:String(x),u:'分'};
 }
 function hideSug(){const b=$('#sug');if(b)b.style.display='none'}
 // 候補は、選ぶか・候補と入力欄以外をさわるまで出したまま（キーボードを閉じても消えない）
