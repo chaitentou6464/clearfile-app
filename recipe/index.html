@@ -877,15 +877,15 @@ async function drawRecipe(ctx,r,img,W){
     const s=Math.max(PH/img.width,PH/img.height),w=img.width*s,h=img.height*s;
     ctx.drawImage(img,x+(PH-w)/2,y+(PH-h)/2,w,h);ctx.restore();
   }
-  y=Math.max(ty,hasPh?y+PH:0)+40;
+  y=Math.max(ty,hasPh?y+PH:0)+20;
   // 項目
   const c=(r.cat||[]).filter(Boolean);
   if(c.length){
-    ctx.fillStyle=C.line;ctx.fillRect(P,y,IN,3);y+=32;
+    ctx.fillStyle=C.line;ctx.fillRect(P,y,IN,3);y+=18;
     f(26);ctx.fillStyle=C.sub;ctx.fillText('項目',P,y+12);let x=P+80;
     c.forEach((t,k)=>{f(28,700);const w=ctx.measureText(t).width+40;if(x+w>P+IN){x=P+80;y+=66}ctx.fillStyle=C.pink2;rr(ctx,x,y,w,54,27);ctx.fill();ctx.fillStyle='#ee7f9c';ctx.fillText(t,x+20,y+11);x+=w;
       if(k<c.length-1){f(28,700);ctx.fillStyle=C.org;ctx.fillText('›',x+10,y+10);x+=38}});
-    y+=54+20;
+    y+=54;
   }
   const head=(t,en,right)=>{y+=36;ctx.fillStyle=C.pink;rr(ctx,P,y+4,9,46,4);ctx.fill();f(40,700);ctx.fillStyle=C.ink;ctx.fillText(t,P+26,y);const w=ctx.measureText(t).width;f(20,700);ctx.fillStyle=C.org;ctx.fillText(en,P+26+w+20,y+18);if(right){f(26);ctx.fillStyle=C.sub;const rw=ctx.measureText(right).width;ctx.fillText(right,P+IN-rw,y+14)}y+=76};
   // 材料＋栄養
@@ -894,18 +894,18 @@ async function drawRecipe(ctx,r,img,W){
     head('材料','INGREDIENTS',r.serv?r.serv+'人前':'');
     const NW=hasNut?(dailyRef()?360:330):0,GW=hasNut?IN-NW-24:IN;
     // 材料の高さを先に計算
-    f(32);const rows=ings.map(i=>{const a=amt(i);f(28);const aw=ctx.measureText(a).width;f(32);return {l:wrap(ctx,i.n,GW-60-aw-24),a}});
-    const gh=Math.max(80,rows.reduce((h,x)=>h+x.l.length*44+32,0)+16);
+    f(28);const rows=ings.map(i=>{const a=amt(i);f(25);const aw=ctx.measureText(a).width;f(28);return {l:wrap(ctx,i.n,GW-60-aw-24),a}});
+    const gh=Math.max(80,rows.reduce((h,x)=>h+x.l.length*38+26,0)+16);
     const kp=r.kcal?pctOf('kcal',r.kcal):null;let nh=0;if(hasNut){nh=24+30+80+20+nut.length*48+20+(kp!=null?30:0)}
     const top=y;
     if(ings.length){
       ctx.fillStyle='#fff';ctx.strokeStyle=C.line;ctx.lineWidth=3;rr(ctx,P,top,GW,gh,30);ctx.fill();ctx.stroke();
       let iy=top+24;
-      rows.forEach((x,k)=>{ctx.fillStyle=C.pink;ctx.beginPath();ctx.arc(P+34,iy+22,7,0,7);ctx.fill();
-        f(32);ctx.fillStyle=C.ink;x.l.forEach((l,j)=>ctx.fillText(l,P+56,iy+4+j*44));
-        f(28);ctx.fillStyle=C.sub;const aw=ctx.measureText(x.a).width;ctx.fillText(x.a,P+GW-28-aw,iy+7);
-        iy+=x.l.length*44+32;
-        if(k<rows.length-1){ctx.strokeStyle=C.line;ctx.setLineDash([8,8]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(P+28,iy-16);ctx.lineTo(P+GW-28,iy-16);ctx.stroke();ctx.setLineDash([])}
+      rows.forEach((x,k)=>{ctx.fillStyle=C.pink;ctx.beginPath();ctx.arc(P+34,iy+19,6,0,7);ctx.fill();
+        f(28);ctx.fillStyle=C.ink;x.l.forEach((l,j)=>ctx.fillText(l,P+54,iy+4+j*38));
+        f(25);ctx.fillStyle=C.sub;const aw=ctx.measureText(x.a).width;ctx.fillText(x.a,P+GW-28-aw,iy+6);
+        iy+=x.l.length*38+26;
+        if(k<rows.length-1){ctx.strokeStyle=C.line;ctx.setLineDash([8,8]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(P+28,iy-13);ctx.lineTo(P+GW-28,iy-13);ctx.stroke();ctx.setLineDash([])}
       });
     }
     if(hasNut){
