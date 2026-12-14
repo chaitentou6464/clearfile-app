@@ -96,6 +96,24 @@ button{font:inherit;cursor:pointer}
 .step .tx{flex:1;white-space:pre-wrap;word-break:break-word;padding-top:2px}
 .step.done .no{background:#f3dfe4}.step.done .tx{color:#d9c9ce}
 .hint{font-size:11px;color:var(--sub);margin-top:6px}
+.calcbtn{width:100%;margin-bottom:10px;background:linear-gradient(90deg,var(--pink2),var(--org2));color:var(--acc);font-size:14px}
+.crow{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px dashed var(--line)}
+.crow .l{flex:1}
+.crow .nm{font-size:15px;font-weight:600}
+.crow .nm span{font-weight:400;color:var(--sub);font-size:13px;margin-left:6px}
+.crow .fd{font-size:11px;color:var(--org);margin-top:2px;cursor:pointer;text-decoration:underline dotted;word-break:break-all}
+.crow .fd.no{color:#e05a7a}
+.crow .g{width:72px;flex:none;text-align:right;padding:6px 8px;font-size:14px;background:var(--fill)}
+.crow .g.need{border-color:#e05a7a;background:#fff}
+.crow .k{width:58px;flex:none;text-align:right;font-size:12px;color:var(--sub)}
+.csum{background:var(--fill);border:1.5px solid var(--pink);border-radius:16px;padding:12px 14px;margin-top:12px;font-size:13px}
+.csum .top{display:flex;align-items:baseline;justify-content:space-between;min-height:0}
+.csum .top b{font-size:24px;color:var(--org)}
+.csum .grid2{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;margin-top:6px}
+.csum .grid2 div{display:flex;justify-content:space-between}
+.src{font-size:10px;color:var(--sub);margin-top:8px;line-height:1.5}
+.fsr{padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer}
+.fsr small{color:var(--sub);margin-left:6px}
 .savepic{width:100%;margin-top:28px;background:#fff;color:var(--acc);border:1.5px solid var(--pink);font-size:15px;letter-spacing:.05em}
 /* 追加・編集 */
 .field{margin-top:16px}
@@ -163,11 +181,13 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clea
 let db;
 function load(){try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){db=null}if(!db||!Array.isArray(db.recipes))db={recipes:[]}
   // お手本のレシピ（1回だけ入る。消したらもう出てこない）
-  if(!db.sampled){db.recipes.push(SAMPLE());db.sampled=true;save()}}
-const SAMPLE=()=>({id:'sample-omurice',title:'オムライス',cat:['ごはん','卵料理','洋食'],serv:'2',time:'25分',kcal:'720',photo:false,updated:Date.now(),
+  if(!db.sampled){db.recipes.push(SAMPLE());db.sampled=true;db.sample2=true;save()}
+  // お手本の栄養を成分表からの計算値に入れかえ（手で直していなければ）
+  if(!db.sample2){const o=db.recipes.find(r=>r.id==='sample-omurice');if(o&&o.kcal==='720'){const n=SAMPLE();o.kcal=n.kcal;o.nut=n.nut;o.nutCalc=true}db.sample2=true;save()}}
+const SAMPLE=()=>({id:'sample-omurice',title:'オムライス',cat:['ごはん','卵料理','洋食'],serv:'2',time:'25分',kcal:'752',photo:false,updated:Date.now(),
   ings:[{n:'ごはん',q:'400',u:'g'},{n:'卵',q:'4',u:'個'},{n:'鶏もも肉',q:'120',u:'g'},{n:'玉ねぎ',q:'1/2',u:'個'},{n:'ケチャップ',q:'4',u:'大さじ'},{n:'牛乳',q:'2',u:'大さじ'},{n:'バター',q:'20',u:'g'},{n:'塩こしょう',q:'',u:'少々'},{n:'サラダ油',q:'1',u:'大さじ'}],
   steps:['鶏肉は1cm角、玉ねぎはみじん切りにする','フライパンにサラダ油を熱し、鶏肉と玉ねぎを炒める。塩こしょうをふる','ごはんを加えてほぐしながら炒め、ケチャップ大さじ3を入れて全体にからめる。2等分してお皿に盛る','卵2個と牛乳大さじ1を混ぜる（1人分ずつ作る）','フライパンにバター半量を溶かし、卵液を流して大きくかき混ぜる。半熟になったら火を止める','卵をチキンライスの上にのせ、残りのケチャップをかけたらできあがり'],
-  nut:[{n:'たんぱく質',v:'24',u:'g'},{n:'脂質',v:'28',u:'g'},{n:'炭水化物',v:'88',u:'g'},{n:'食塩相当量',v:'2.8',u:'g'}]});
+  nutCalc:true,nut:[{n:'たんぱく質',v:'29',u:'g'},{n:'脂質',v:'34',u:'g'},{n:'炭水化物',v:'88',u:'g'},{n:'食物繊維',v:'4.3',u:'g'},{n:'食塩相当量',v:'1.7',u:'g'},{n:'カルシウム',v:'86',u:'mg'},{n:'鉄',v:'2.4',u:'mg'},{n:'カリウム',v:'576',u:'mg'},{n:'ビタミンA',v:'305',u:'μg'},{n:'ビタミンD',v:'4.1',u:'μg'},{n:'ビタミンB1',v:'0.21',u:'mg'},{n:'ビタミンB2',v:'0.52',u:'mg'},{n:'ビタミンC',v:'7.9',u:'mg'},{n:'コレステロール',v:'447',u:'mg'}]});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('保存できませんでした')}}
 let idb;
 function idbOpen(){return new Promise(res=>{try{const r=indexedDB.open('recipe_photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>{idb=r.result;res()};r.onerror=()=>res()}catch(e){res()}})}
@@ -310,6 +330,7 @@ async function viewRecipe(rid){
         ${hasNut?`<div class="nut"><div class="lb">栄養・1人前</div><div class="kcal">${r.kcal?`<b>${esc(r.kcal)}</b><span>kcal</span>`:'<span>— kcal</span>'}</div>${nut.map(n=>`<div class="r"><span>${esc(n.n)}</span><span>${esc(n.v)}${esc(n.u)}</span></div>`).join('')}</div>`:''}
       </div>
       ${ings.length?'<div class="hint">材料をタップすると用意できた印がつきます</div>':''}
+      ${r.nutCalc&&hasNut?'<div class="hint">栄養は「日本食品標準成分表（八訂）増補2023年」から計算した目安です</div>':''}
     </section>
     <section class="sec">
       <div class="sec-h"><h2 class="serif">作り方</h2><span class="en">STEPS</span></div>
@@ -360,6 +381,7 @@ async function viewEdit(id){
     <section class="sec"><div class="sec-h"><h2 class="serif">作り方</h2><span class="en">STEPS</span></div>
       <div id="stepBox"></div><button class="add-line" id="addStep"><b>＋</b>工程を追加</button></section>
     <section class="sec"><div class="sec-h"><h2 class="serif">摂取できる栄養</h2><span class="sp"></span><span class="small">1人前あたり</span></div>
+      <button class="btn calcbtn" id="calcNut">材料から自動で計算する</button>
       <div class="nutbox"><div id="nutBox"></div><button class="add-line" id="addNut"><b>＋</b>栄養素を追加（たんぱく質・塩分など）</button></div></section>
   </main>
   <div class="bar"><button class="btn acc" id="save">保存する</button></div>`;
@@ -389,7 +411,7 @@ async function viewEdit(id){
   const pull=()=>{
     d.title=$('#title').value;d.cat=[0,1,2].map(k=>$('#cat'+k).value.trim());
     d.serv=$('#serv').value.trim();d.time=$('#time').value.trim();d.kcal=$('#kcal').value.trim();
-    d.ings=$$('#ingBox .erow').map(r=>({n:r.querySelector('.n').value,q:r.querySelector('.q').value,u:r.querySelector('.u').value}));
+    d.ings=$$('#ingBox .erow').map((r,k)=>({...(d.ings[k]||{}),n:r.querySelector('.n').value,q:r.querySelector('.q').value,u:r.querySelector('.u').value}));
     d.steps=$$('#stepBox textarea').map(t=>t.value);
     d.nut=$$('#nutBox .erow').map(r=>({n:r.querySelector('.n').value,v:r.querySelector('.q').value,u:r.querySelector('.u').value}));
   };
@@ -414,13 +436,18 @@ async function viewEdit(id){
   $('#addIng').onclick=()=>{pull();d.ings.push({n:'',q:'',u:''});drawIng();focusLast('#ingBox .n')};
   $('#addStep').onclick=()=>{pull();d.steps.push('');drawStep();focusLast('#stepBox textarea')};
   $('#addNut').onclick=()=>{pull();d.nut.push({n:'',v:'',u:'g'});drawNut();focusLast('#nutBox .n')};
+  $('#calcNut').onclick=async()=>{pull();const b=$('#calcNut');b.textContent='成分表を読み込んでいます…';
+    try{await loadFoodDB()}catch(e){b.textContent='材料から自動で計算する';return toast('成分表を読み込めませんでした')}
+    b.textContent='材料から自動で計算する';
+    calcSheet(d,res=>{d.kcal=res.kcal;d.nut=res.nut;d.nutCalc=true;$('#kcal').value=d.kcal;drawNut();toast('栄養を入れました')});
+  };
   $('#cancel').onclick=()=>isNew?go('/'):location.replace('#/r/'+d.id);
   if(!isNew)$('#del').onclick=()=>confirmSheet('このレシピを削除しますか？','写真も一緒に消えます。元に戻せません。','削除する',async()=>{db.recipes=db.recipes.filter(r=>r.id!==d.id);save();await pDel(d.id);dropURL(d.id);toast('削除しました');location.replace('#/')});
   $('#save').onclick=async()=>{
     pull();
     d.title=d.title.trim();
     if(!d.title){toast('レシピ名を入れてください');$('#title').focus();return}
-    d.ings=d.ings.map(i=>({n:i.n.trim(),q:i.q.trim(),u:i.u})).filter(i=>i.n);
+    d.ings=d.ings.map(i=>({...i,n:i.n.trim(),q:i.q.trim(),u:i.u})).filter(i=>i.n);
     d.steps=d.steps.map(s=>s.trim()).filter(Boolean);
     d.nut=d.nut.map(n=>({n:n.n.trim(),v:n.v.trim(),u:n.u})).filter(n=>n.n&&n.v);
     if(newPhoto){await pPut(d.id,newPhoto);dropURL(d.id);d.photo=true}
@@ -562,6 +589,106 @@ async function saveAsPhoto(r){
     }
   }catch(e){toast('画像を作れませんでした')}
   if(btn){btn.disabled=false;btn.textContent='このレシピを写真で保存 ♡'}
+}
+
+/* ---------- 材料から栄養を計算（日本食品標準成分表 八訂 増補2023年） ---------- */
+let FDB=null,FIDX=null,ALIAS=null;
+function loadFoodDB(){
+  if(FDB)return Promise.resolve();
+  return new Promise((res,rej)=>{const s=document.createElement('script');s.src='foods.js?v=1';s.onload=()=>{
+    FDB=window.FOODDB;FIDX={};FDB.foods.forEach(f=>FIDX[f[0]]=f);
+    ALIAS=[];FDB.alias.forEach(a=>a.n.forEach(n=>ALIAS.push({k:nk(n),a})));ALIAS.sort((x,y)=>y.k.length-x.k.length);res()};s.onerror=rej;document.head.appendChild(s)});
+}
+// 名前をくらべやすくする（全角半角・カタカナ→ひらがな・記号なし）
+const nk=t=>String(t||'').normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/[\s・()（）「」\[\]［］<>＜＞、。,.!！?？~〜]/g,'').toLowerCase();
+function aliasOf(name){const k=nk(name);if(!k)return null;let e=ALIAS.find(x=>x.k===k);if(e)return e.a;e=ALIAS.find(x=>x.k.length>=1&&k.includes(x.k));return e?e.a:null}
+function searchFoods(q,max){
+  const ws=String(q||'').normalize('NFKC').split(/\s+/).filter(Boolean).map(nk);if(!ws.length)return[];
+  const out=[];
+  for(const f of FDB.foods){const n=nk(f[1]);if(ws.every(w=>n.includes(w)))out.push(f)}
+  const sc=f=>(/ 生$| 生 /.test(f[1]+' ')?0:1)*1000+f[1].length;
+  return out.sort((a,b)=>sc(a)-sc(b)).slice(0,max||30);
+}
+// 数量の文字を数に（「1/2」「1と1/2」「½」「2〜3」など）
+function qnum(q){
+  q=String(q||'').normalize('NFKC').replace(/½/g,'1/2').replace(/¼/g,'1/4').replace(/¾/g,'3/4').trim();if(!q)return null;
+  const rg=q.split(/[~〜\-ー]/);if(rg.length===2){const a=qnum(rg[0]),b=qnum(rg[1]);return a!=null&&b!=null?(a+b)/2:(a??b)}
+  let m=q.match(/^(\d+(?:\.\d+)?)と(\d+)\/(\d+)$/);if(m)return +m[1]+m[2]/m[3];
+  m=q.match(/^(\d+)\/(\d+)$/);if(m)return m[1]/m[2];
+  m=q.match(/^(\d+(?:\.\d+)?)/);return m?+m[1]:null;
+}
+// 1つの材料が何gか（わからなければ null、少々などは 0）
+function gramsOf(i,a){
+  const u=i.u||'',q=qnum(i.q);
+  if(/^(少々|適量|お好みで)$/.test(u))return 0;
+  if(q==null)return null;
+  const sp=a&&a.s?a.s:15,den=sp/15;
+  switch(u){
+    case 'g':return q;case 'kg':return q*1000;
+    case 'ml':case 'cc':return q*den;case 'L':return q*1000*den;
+    case '大さじ':return q*sp;case '小さじ':return q*sp/3;
+    case 'カップ':return a&&a.u['カップ']?q*a.u['カップ']:q*sp*200/15;
+  }
+  if(a&&a.u[u])return q*a.u[u];
+  if(!u&&a){const k=Object.keys(a.u);if(k.length===1)return q*a.u[k[0]]}
+  return null;
+}
+// 材料1つぶんの結果
+function ingCalc(i){
+  if(i.f&&i.fn!==nk(i.n)){delete i.f;delete i.fn}           // 材料名を変えたら選び直し
+  const a=aliasOf(i.n);
+  let code=i.f||(a?a.f:null),auto=!i.f;
+  if(!code&&!i.f&&i.n){const c=searchFoods(i.n,1)[0];if(c){code=c[0];auto='search'}}
+  if(i.f==='none'||(a&&!a.f&&!i.f))code=null;           // 水など・計算に入れない
+  const key=(i.q||'')+'|'+(i.u||'');
+  let g=(i.g!=null&&i.gk===key)?i.g:gramsOf(i,a);
+  return {food:code?FIDX[code]:null,g,auto,skip:i.f==='none'||(a&&!a.f&&!i.f)};
+}
+const NUT_U={'たんぱく質':'g','脂質':'g','炭水化物':'g','食物繊維':'g','食塩相当量':'g','カルシウム':'mg','鉄':'mg','カリウム':'mg','ビタミンA':'μg','ビタミンD':'μg','ビタミンB1':'mg','ビタミンB2':'mg','ビタミンC':'mg','コレステロール':'mg'};
+function rnd(v,u){if(u==='g')return v<10?Math.round(v*10)/10:Math.round(v);if(u==='mg')return v<1?Math.round(v*100)/100:v<10?Math.round(v*10)/10:Math.round(v);return v<10?Math.round(v*10)/10:Math.round(v)}
+function totals(ings,serv){
+  const cols=FDB.cols,t=cols.map(()=>0);
+  ings.forEach(i=>{const c=ingCalc(i);if(!c.food||!c.g)return;cols.forEach((_,j)=>t[j]+=c.food[2+j]*c.g/100)});
+  const s=qnum(serv)||1;
+  const kcal=String(Math.round(t[0]/s));
+  const nut=cols.slice(1).map((n,j)=>({n,v:t[j+1]/s,u:NUT_U[n]})).filter(x=>x.v>0).map(x=>({n:x.n,v:String(rnd(x.v,x.u)),u:x.u}));
+  return {kcal,nut};
+}
+function calcSheet(d,apply){
+  const ings=d.ings.filter(i=>i.n&&i.n.trim());
+  if(!ings.length)return toast('先に材料を入れてください');
+  const s=sheet(`<h3>材料から栄養を計算</h3><p>日本食品標準成分表（八訂）の数値で計算します。オレンジの食品名をタップすると別の食品に変えられます。g数も直せます。</p><div id="crows"></div><div id="csum"></div>
+    <button class="btn acc" id="capply" style="width:100%">この内容で栄養を入れる</button><button class="btn ghost" id="cx">閉じる</button>
+    <div class="src">出典：文部科学省「日本食品標準成分表（八訂）増補2023年」をもとに計算（加工）。Tr（微量）は0として計算しています。生の重さで計算した目安の値です。</div>`);
+  const draw=()=>{
+    $('#crows').innerHTML=ings.map((i,k)=>{const c=ingCalc(i);const a=amt(i);
+      const fd=c.skip?'計算に入れない':c.food?c.food[1]+(c.auto==='search'?'（自動でさがしました）':''):'食品が見つかりません（タップしてさがす）';
+      const need=!c.skip&&c.food&&c.g==null;
+      return `<div class="crow"><div class="l"><div class="nm">${esc(i.n)}<span>${esc(a)}</span></div><div class="fd ${!c.food&&!c.skip?'no':''}" data-pick="${k}">${esc(fd)}</div></div>
+        <input class="g ${need?'need':''}" data-g="${k}" inputmode="decimal" placeholder="${need?'g数?':''}" value="${c.g==null?'':Math.round(c.g*10)/10}"><span style="font-size:12px;color:var(--sub)">g</span>
+        <span class="k">${c.food&&c.g?Math.round(c.food[2]*c.g/100)+'kcal':''}</span></div>`}).join('');
+    const r=totals(ings,d.serv);const sv=qnum(d.serv)||1;
+    const miss=ings.filter(i=>{const c=ingCalc(i);return !c.skip&&(!c.food||c.g==null)}).length;
+    $('#csum').innerHTML=`<div class="csum"><div class="top"><span>${d.serv?esc(d.serv)+'人前で割った1人前':'1人前（人前が空欄なので全部の合計）'}</span><span><b>${r.kcal}</b> kcal</span></div>
+      <div class="grid2">${r.nut.slice(0,8).map(n=>`<div><span>${esc(n.n)}</span><span>${n.v}${n.u}</span></div>`).join('')}</div>
+      ${miss?`<div style="color:#e05a7a;margin-top:6px">計算に入っていない材料が${miss}つあります（赤い所）</div>`:''}</div>`;
+    $$('[data-g]').forEach(el=>el.onchange=()=>{const i=ings[+el.dataset.g];const v=qnum(el.value);if(v==null){delete i.g;delete i.gk}else{i.g=v;i.gk=(i.q||'')+'|'+(i.u||'')}draw()});
+    $$('[data-pick]').forEach(el=>el.onclick=()=>pickFood(ings[+el.dataset.pick],draw));
+  };
+  draw();
+  s.querySelector('#cx').onclick=()=>s.remove();
+  s.querySelector('#capply').onclick=()=>{apply(totals(ings,d.serv));s.remove()};
+}
+function pickFood(i,done){
+  const s=sheet(`<h3>「${esc(i.n)}」の食品をえらぶ</h3><p>成分表の食品名でさがします（例：とり もも、ぶた ばら、しょうゆ）</p>
+    <input id="fq" type="search" value="${esc(i.n)}"><div id="fres" style="margin-top:8px"></div>
+    <button class="btn" id="fnone">この材料は計算に入れない</button><button class="btn ghost" id="fx">もどる</button>`);
+  const draw=()=>{const r=searchFoods($('#fq').value,40);
+    $('#fres').innerHTML=r.length?r.map(f=>`<div class="fsr" data-c="${f[0]}">${esc(f[1])}<small>${f[2]}kcal/100g</small></div>`).join(''):'<div class="fsr" style="color:var(--sub)">見つかりません。言葉を短くしてみてください</div>';
+    $$('#fres [data-c]').forEach(el=>el.onclick=()=>{i.f=el.dataset.c;i.fn=nk(i.n);s.remove();done()})};
+  $('#fq').oninput=draw;draw();
+  s.querySelector('#fnone').onclick=()=>{i.f='none';i.fn=nk(i.n);s.remove();done()};
+  s.querySelector('#fx').onclick=()=>s.remove();
 }
 
 /* ---------- シート・メニュー・バックアップ ---------- */
