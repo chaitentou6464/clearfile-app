@@ -96,7 +96,7 @@ button{font:inherit;cursor:pointer}
 .step .tx{flex:1;white-space:pre-wrap;word-break:break-word;padding-top:2px}
 .step.done .no{background:#f3dfe4}.step.done .tx{color:#d9c9ce}
 .hint{font-size:11px;color:var(--sub);margin-top:6px}
-.savepic{width:100%;margin-top:28px;background:var(--pink2);color:var(--acc);border:1.5px solid var(--pink)}
+.savepic{width:100%;margin-top:28px;background:#fff;color:var(--acc);border:1.5px solid var(--pink);font-size:15px;letter-spacing:.05em}
 /* 追加・編集 */
 .field{margin-top:16px}
 .lab{display:block;font-size:12px;color:var(--sub);margin-bottom:6px;letter-spacing:.05em}
@@ -296,7 +296,7 @@ async function viewRecipe(rid){
       <div class="sec-h"><h2 class="serif">作り方</h2><span class="en">STEPS</span></div>
       ${steps.length?steps.map((s,k)=>`<div class="step ${checks.step.has(k)?'done':''}" data-s="${k}"><span class="no">${k+1}</span><span class="tx">${esc(s)}</span></div>`).join('')+'<div class="hint">終わった工程をタップすると薄くなります</div>':`<div class="empty" style="padding:20px">作り方はまだありません</div>`}
     </section>
-    <button class="btn savepic" id="savePic">📷 このレシピを写真で保存</button>
+    <button class="btn savepic" id="savePic">このレシピを写真で保存 ♡</button>
   </main>`;
   $('#bk').onclick=()=>go('/');
   $('#ed').onclick=()=>go('/e/'+rid);
@@ -542,7 +542,7 @@ async function saveAsPhoto(r){
       v.onclick=()=>{v.remove();URL.revokeObjectURL(u)};document.body.appendChild(v);
     }
   }catch(e){toast('画像を作れませんでした')}
-  if(btn){btn.disabled=false;btn.textContent='📷 このレシピを写真で保存'}
+  if(btn){btn.disabled=false;btn.textContent='このレシピを写真で保存 ♡'}
 }
 
 /* ---------- シート・メニュー・バックアップ ---------- */
