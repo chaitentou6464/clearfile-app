@@ -116,8 +116,14 @@ let db;
 function load(){
   try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){db=null}
   if(!db||!Array.isArray(db.foods)){
-    db={foods:['鶏肉','豚肉','牛肉','魚','卵','野菜'].map(n=>({id:uid(),name:n})),recipes:[]};
+    db={foods:[],recipes:[],v:2};
     save();
+  }
+  if(db.v!==2){
+    // 最初に入れていた食材（鶏肉〜野菜）を消す。レシピが入っている食材は残す
+    const seed=['鶏肉','豚肉','牛肉','魚','卵','野菜'];
+    db.foods=db.foods.filter(f=>!seed.includes(f.name)||db.recipes.some(r=>r.foodId===f.id));
+    db.v=2;save();
   }
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('保存できませんでした')}}
