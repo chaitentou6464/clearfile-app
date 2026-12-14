@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>獲得方法メモ</title>
+<link rel="manifest" href="manifest.webmanifest?v=1">
+<link rel="apple-touch-icon" href="apple-touch-icon-v1.png">
+<meta name="theme-color" content="#f3f5f8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#1f2937;--sub:#8a94a3;--line:#e3e7ee;--fill:#e8ecf2;--acc:#2f6bd8;--acc2:#e3ecfb;--red:#d6453d}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:16px;line-height:1.6;padding-bottom:100px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 18px 10px;padding-top:calc(12px + env(safe-area-inset-top))}
+.top{display:flex;align-items:center;gap:8px;min-height:40px}
+.top .sp{flex:1}
+.back{background:none;border:none;font:inherit;color:var(--acc);font-size:15px;padding:6px 8px 6px 0;cursor:pointer}
+.icon-btn{background:none;border:none;font:inherit;color:var(--ink);font-size:20px;padding:6px 8px;cursor:pointer;line-height:1}
+.eyebrow{font-size:11px;letter-spacing:.2em;color:var(--sub);margin:6px 0 0}
+h1{margin:2px 0 0;font-size:26px;font-weight:700;letter-spacing:.03em;line-height:1.3;word-break:break-word}
+main{padding:0 18px}
+input,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);width:100%;outline:none}
+input:focus,textarea:focus{border-color:var(--acc)}
+textarea{resize:none;overflow:hidden;min-height:120px;line-height:1.7}
+::placeholder{color:#b8c0cc}
+button{font:inherit;cursor:pointer}
+.search{margin-top:12px;position:relative}
+.search input{padding-left:36px;background:var(--fill);border-color:transparent}
+.search::before{content:"";position:absolute;left:13px;top:50%;width:11px;height:11px;border:1.6px solid var(--sub);border-radius:50%;transform:translateY(-62%)}
+.search::after{content:"";position:absolute;left:24px;top:56%;width:6px;height:1.6px;background:var(--sub);transform:rotate(45deg)}
+.items{margin-top:8px}
+.item{width:100%;background:var(--card);border:none;border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;gap:14px;text-align:left;color:inherit}
+.item .mark{width:40px;height:40px;border-radius:12px;background:var(--acc2);color:var(--acc);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;flex:none}
+.item .t{flex:1}
+.item .nm{font-size:17px;font-weight:600;line-height:1.35;word-break:break-word}
+.item .ct{font-size:12px;color:var(--sub);margin-top:2px}
+.chev{color:#c5ccd6;font-size:20px}
+.m{background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:10px;cursor:pointer}
+.m .hd{display:flex;align-items:flex-start;gap:8px}
+.m .nm{flex:1;font-size:16px;font-weight:600;line-height:1.45;word-break:break-word}
+.m .star{color:#f2b01e;font-size:15px;flex:none;margin-top:1px}
+.m .bd{margin-top:8px;color:#4b5563;font-size:15px;white-space:pre-wrap;word-break:break-word;line-height:1.75}
+.m .ft{margin-top:8px;font-size:11px;color:var(--sub)}
+.tag{display:inline-block;font-size:11px;color:var(--acc);background:var(--acc2);border-radius:20px;padding:1px 9px;margin-bottom:6px}
+mark{background:#fff1b8;color:inherit;border-radius:3px}
+.empty{text-align:center;color:var(--sub);padding:56px 10px;line-height:1.9;font-size:14px}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 18px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(rgba(243,245,248,0),var(--bg) 30%);z-index:6;display:flex;gap:10px}
+.btn{border:none;border-radius:12px;padding:13px 16px;background:var(--fill);color:var(--ink);font-weight:600}
+.btn.pri{background:var(--acc);color:#fff;flex:1}
+.btn.ghost{background:none;color:var(--sub);font-weight:400}
+.btn.danger{background:none;color:var(--red);font-weight:400}
+.field{margin-top:16px}
+.field label{display:block;font-size:12px;color:var(--sub);margin-bottom:6px;letter-spacing:.05em}
+.title-in{font-size:19px;font-weight:600}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:6px 14px;font-size:14px;color:var(--ink)}
+.pill.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.chk{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:15px;cursor:pointer;user-select:none}
+.chk .b{width:22px;height:22px;border-radius:6px;border:1.5px solid #c5ccd6;display:flex;align-items:center;justify-content:center;background:var(--card)}
+.chk.on .b{background:#f2b01e;border-color:#f2b01e;color:#fff;font-size:13px}
+.sheet{position:fixed;inset:0;background:rgba(31,41,55,.35);display:flex;align-items:flex-end;z-index:20}
+.sheet .pane{background:var(--bg);width:100%;border-radius:20px 20px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.sheet h3{margin:0 0 4px;font-size:18px}
+.sheet p{margin:0 0 14px;font-size:13px;color:var(--sub)}
+.sheet .btn{width:100%;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px;border-radius:20px;font-size:13px;opacity:0;transition:opacity .3s;z-index:30;pointer-events:none}
+.toast.on{opacity:1}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileIn" accept=".json,application/json" class="hide">
+<script>
+const KEY='kakutoku_v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+let db;
+function load(){
+  try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){db=null}
+  if(!db||!Array.isArray(db.items)||!Array.isArray(db.methods)){db={items:[],methods:[],v:1};save()}
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('保存できませんでした')}}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._);t._=setTimeout(()=>t.classList.remove('on'),1800)}
+const item=id=>db.items.find(f=>f.id===id);
+const method=id=>db.methods.find(r=>r.id===id);
+// ★（よく獲れる）を上に、そのあと新しく直した順
+const methodsOf=iid=>db.methods.filter(r=>r.itemId===iid).sort((a,b)=>(b.star?1:0)-(a.star?1:0)||(b.updated||0)-(a.updated||0));
+const ymd=t=>{const d=new Date(t);return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`};
+
+function go(h){location.hash=h}
+window.addEventListener('hashchange',render);
+function render(){
+  const h=location.hash.slice(1)||'/';
+  const [_,v,id]=h.split('/');
+  window.scrollTo(0,0);
+  if(v==='i'&&item(id))return viewItem(id);
+  if(v==='e')return viewEdit(id);
+  viewHome();
+}
+
+/* ---------- ホーム（項目の一覧） ---------- */
+function viewHome(){
+  $('#app').innerHTML=`
+  <header>
+    <div class="top"><div class="sp"></div><button class="icon-btn" id="more" aria-label="メニュー">⋯</button></div>
+    <p class="eyebrow">HOW TO GET</p>
+    <h1>獲得方法メモ</h1>
+    <div class="search"><input id="q" type="search" placeholder="項目・獲得方法の中身でさがす"></div>
+  </header>
+  <main id="body"></main>
+  <div class="bar"><button class="btn" id="addItem">＋ 項目</button><button class="btn pri" id="addM">＋ 獲得方法を書く</button></div>`;
+  const body=$('#body');
+  const draw=()=>{
+    const q=$('#q').value.trim().toLowerCase();
+    if(q){
+      const hit=db.methods.filter(m=>[m.title,m.body,item(m.itemId)?.name].join(' ').toLowerCase().includes(q))
+        .sort((a,b)=>(b.updated||0)-(a.updated||0));
+      body.innerHTML=hit.length?hit.map(m=>mCard(m,true,q)).join(''):`<div class="empty">見つかりませんでした</div>`;
+    }else{
+      body.innerHTML=db.items.length?`<div class="items">${db.items.map(f=>{
+        const ms=methodsOf(f.id),st=ms.filter(m=>m.star).length;
+        return `<button class="item" data-i="${f.id}"><span class="mark">${esc([...f.name][0]||'・')}</span><span class="t"><div class="nm">${esc(f.name)}</div><div class="ct">獲得方法 ${ms.length}件${st?`　★${st}`:''}</div></span><span class="chev">›</span></button>`;
+      }).join('')}</div>`:`<div class="empty">まずは「＋ 項目」から<br>PayPayカード・でんき・光回線 などの<br>項目を追加しましょう</div>`;
+    }
+    body.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>go('/i/'+b.dataset.i));
+    body.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>go('/e/'+b.dataset.m));
+  };
+  $('#q').oninput=draw;draw();
+  $('#addItem').onclick=()=>itemSheet();
+  $('#addM').onclick=()=>{if(!db.items.length)return itemSheet();go('/e/new')};
+  $('#more').onclick=menuSheet;
+}
+function hl(text,q){
+  const s=esc(text);if(!q)return s;
+  const e=esc(q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  return s.replace(new RegExp(e,'gi'),x=>`<mark>${x}</mark>`);
+}
+function mCard(m,showItem,q){
+  const f=item(m.itemId);
+  return `<div class="m" data-m="${m.id}">${showItem&&f?`<span class="tag">${esc(f.name)}</span>`:''}
+    <div class="hd"><div class="nm">${hl(m.title||'（タイトルなし）',q)}</div>${m.star?'<span class="star">★</span>':''}</div>
+    ${m.body?`<div class="bd">${hl(m.body,q)}</div>`:''}
+    <div class="ft">${m.updated?ymd(m.updated)+' 更新':''}　タップで編集</div></div>`;
+}
+
+/* ---------- 項目ごとの獲得方法 ---------- */
+function viewItem(iid){
+  const f=item(iid),ms=methodsOf(iid);
+  $('#app').innerHTML=`
+  <header>
+    <div class="top"><button class="back" id="bk">‹ 項目一覧</button><div class="sp"></div><button class="icon-btn" id="ed" aria-label="項目を編集">⋯</button></div>
+    <p class="eyebrow">ITEM</p>
+    <h1>${esc(f.name)}</h1>
+  </header>
+  <main style="margin-top:8px">${ms.length?ms.map(m=>mCard(m,false)).join(''):`<div class="empty">${esc(f.name)}の獲得方法はまだありません<br>下のボタンから書けます</div>`}</main>
+  <div class="bar"><button class="btn pri" id="add">＋ ${esc(f.name)}の獲得方法を書く</button></div>`;
+  $('#bk').onclick=()=>go('/');
+  $('#ed').onclick=()=>itemSheet(iid);
+  $('#add').onclick=()=>go('/e/new?i='+iid);
+  document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>go('/e/'+b.dataset.m));
+}
+
+/* ---------- 獲得方法を書く・直す ---------- */
+function viewEdit(param){
+  const [idPart,qs]=(param||'').split('?');
+  const isNew=idPart==='new';
+  const src=isNew?null:method(idPart);
+  if(!isNew&&!src)return go('/');
+  if(!db.items.length)return go('/');
+  const pre=new URLSearchParams(qs||'').get('i');
+  const d=src?{...src}:{id:uid(),itemId:(pre&&item(pre))?pre:db.items[0].id,title:'',body:'',star:false};
+  $('#app').innerHTML=`
+  <header>
+    <div class="top"><button class="back" id="cancel">キャンセル</button><div class="sp"></div>${isNew?'':'<button class="icon-btn" id="del" style="font-size:14px;color:var(--red)">削除</button>'}</div>
+    <p class="eyebrow">${isNew?'NEW':'EDIT'}</p>
+    <h1>${isNew?'獲得方法を書く':'獲得方法を直す'}</h1>
+  </header>
+  <main>
+    <div class="field"><label>どの項目？</label><div class="pills" id="pills">${db.items.map(f=>`<button class="pill ${f.id===d.itemId?'on':''}" data-p="${f.id}">${esc(f.name)}</button>`).join('')}</div></div>
+    <div class="field"><label>タイトル（ひとことで）</label><input class="title-in" id="title" placeholder="例：ポイント還元の話から入る" value="${esc(d.title)}"></div>
+    <div class="field"><label>獲得方法（トーク・流れ・コツなど）</label><textarea id="body" placeholder="例：&#10;・料金の話のあとに「PayPayで払うことあります？」と聞く&#10;・還元額を紙に書いて見せる&#10;・断られたら年会費無料をもう一度伝える">${esc(d.body)}</textarea></div>
+    <div class="chk ${d.star?'on':''}" id="star"><span class="b">${d.star?'★':''}</span>よく獲れる方法（★をつけて上に出す）</div>
+  </main>
+  <div class="bar"><button class="btn pri" id="save">保存する</button></div>`;
+  const ta=$('#body'),grow=()=>{ta.style.height='auto';ta.style.height=Math.max(120,ta.scrollHeight)+'px'};
+  grow();ta.oninput=grow;
+  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{d.itemId=b.dataset.p;document.querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on',x===b))});
+  $('#star').onclick=()=>{d.star=!d.star;$('#star').classList.toggle('on',d.star);$('#star .b').textContent=d.star?'★':''};
+  $('#cancel').onclick=()=>history.length>1?history.back():go('/');
+  if(!isNew)$('#del').onclick=()=>confirmSheet('この獲得方法を削除しますか？','元に戻せません。',()=>{db.methods=db.methods.filter(r=>r.id!==d.id);save();toast('削除しました');location.replace('#/i/'+d.itemId)});
+  $('#save').onclick=()=>{
+    d.title=$('#title').value.trim();d.body=ta.value.replace(/\s+$/,'');
+    if(!d.title&&!d.body){toast('タイトルか内容を入れてください');$('#title').focus();return}
+    d.updated=Date.now();
+    const k=db.methods.findIndex(r=>r.id===d.id);
+    if(k>=0)db.methods[k]=d;else db.methods.push(d);
+    save();toast('保存しました');
+    location.replace('#/i/'+d.itemId);
+  };
+  if(isNew)setTimeout(()=>$('#title').focus(),50);
+}
+
+/* ---------- シート ---------- */
+function sheet(html){
+  const s=document.createElement('div');s.className='sheet';
+  s.innerHTML=`<div class="pane">${html}</div>`;
+  s.onclick=e=>{if(e.target===s)s.remove()};
+  document.body.appendChild(s);return s;
+}
+function itemSheet(iid){
+  const f=iid?item(iid):null;
+  const n=f?methodsOf(iid).length:0;
+  const idx=f?db.items.indexOf(f):-1;
+  const s=sheet(`<h3>${f?'項目を編集':'項目を追加'}</h3><p>${f?'名前の変更・並び替え・削除ができます':'例：PayPayカード、でんき、光回線、オプション'}</p>
+    <input id="fn" placeholder="項目の名前" value="${esc(f?f.name:'')}">
+    <button class="btn pri" id="fok">${f?'変更する':'追加する'}</button>
+    ${f?`<div style="display:flex;gap:8px"><button class="btn" id="fu" ${idx===0?'disabled style="opacity:.4"':''}>▲ 上へ</button><button class="btn" id="fd" ${idx===db.items.length-1?'disabled style="opacity:.4"':''}>▼ 下へ</button></div>
+    <button class="btn danger" id="fdel">この項目を削除${n?`（獲得方法${n}件も消えます）`:''}</button>`:''}
+    <button class="btn ghost" id="fx">閉じる</button>`);
+  const inp=s.querySelector('#fn');if(!f)setTimeout(()=>inp.focus(),50);
+  const ok=()=>{
+    const v=inp.value.trim();if(!v)return toast('名前を入れてください');
+    if(db.items.some(x=>x.name===v&&x.id!==iid))return toast('同じ名前の項目があります');
+    if(f)f.name=v;else db.items.push({id:uid(),name:v});
+    save();s.remove();render();toast(f?'変更しました':'追加しました');
+  };
+  s.querySelector('#fok').onclick=ok;
+  inp.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)ok()};
+  s.querySelector('#fx').onclick=()=>s.remove();
+  if(f){
+    const mv=dir=>{const j=idx+dir;if(j<0||j>=db.items.length)return;[db.items[idx],db.items[j]]=[db.items[j],db.items[idx]];save();s.remove();render();itemSheet(iid);toast(dir<0?'上へ移動しました':'下へ移動しました')};
+    s.querySelector('#fu').onclick=()=>mv(-1);
+    s.querySelector('#fd').onclick=()=>mv(1);
+    s.querySelector('#fdel').onclick=()=>{s.remove();confirmSheet(`「${f.name}」を削除しますか？`,n?`中の獲得方法${n}件も一緒に消えます。元に戻せません。`:'元に戻せません。',()=>{db.items=db.items.filter(x=>x!==f);db.methods=db.methods.filter(r=>r.itemId!==iid);save();toast('削除しました');go('/');render()})};
+  }
+}
+function confirmSheet(t,p,fn,label='削除する'){
+  const s=sheet(`<h3>${esc(t)}</h3><p>${esc(p)}</p><button class="btn pri" id="cy" style="background:var(--red)">${esc(label)}</button><button class="btn ghost" id="cn">やめる</button>`);
+  s.querySelector('#cy').onclick=()=>{s.remove();fn()};
+  s.querySelector('#cn').onclick=()=>s.remove();
+}
+function menuSheet(){
+  const s=sheet(`<h3>メニュー</h3><p>データはこのスマホの中だけに保存されます。機種変更の前などにファイルに保存しておくと安心です。<br>項目 ${db.items.length}個・獲得方法 ${db.methods.length}件</p>
+    <button class="btn" id="exp">ファイルに保存（バックアップ）</button>
+    <button class="btn" id="imp">ファイルから読み込む</button>
+    <button class="btn ghost" id="mx">閉じる</button>`);
+  s.querySelector('#mx').onclick=()=>s.remove();
+  s.querySelector('#exp').onclick=async()=>{
+    const d=new Date(),name=`獲得方法メモ_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;
+    const blob=new Blob([JSON.stringify(db,null,1)],{type:'application/json'});
+    const file=new File([blob],name,{type:'application/json'});
+    try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e.name==='AbortError')return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  };
+  s.querySelector('#imp').onclick=()=>{s.remove();$('#fileIn').click()};
+}
+$('#fileIn').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    try{
+      const d=JSON.parse(rd.result);
+      if(!Array.isArray(d.items)||!Array.isArray(d.methods))throw 0;
+      confirmSheet('今のデータを置き換えますか？',`読み込むデータ：項目${d.items.length}個・獲得方法${d.methods.length}件。今のデータは消えます。`,()=>{db=d;save();go('/');render();toast('読み込みました')},'置き換える');
+    }catch(err){toast('このファイルは読み込めません')}
+  };
+  rd.readAsText(f);e.target.value='';
+};
+
+load();render();
+</script>
+</body>
+</html>
