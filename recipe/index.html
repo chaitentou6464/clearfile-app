@@ -866,27 +866,27 @@ async function drawRecipe(ctx,r,img,W){
   f(60,700);ctx.fillStyle=C.ink;
   const tl=wrap(ctx,r.title||'（名前なし）',tw);
   let ty=y;tl.forEach(l=>{ctx.fillText(l,P,ty);ty+=78});
+  ty+=6;ctx.fillStyle=C.pink;ctx.fillRect(P,ty,tw,5);ty+=5;
   // 人前・時間・kcal
-  ty+=12;
+  ty+=24;
   const chips=[r.serv?r.serv+' 人前':'',r.time?'⏱ '+r.time:'',r.kcal?r.kcal+' kcal':''].filter(Boolean);
   f(30,700);let cx=P;
   chips.forEach(t=>{const w=ctx.measureText(t).width+44;if(cx+w>P+tw){cx=P;ty+=70}ctx.fillStyle=C.org2;rr(ctx,cx,ty,w,56,28);ctx.fill();ctx.fillStyle='#d9814a';ctx.fillText(t,cx+22,ty+12);cx+=w+14});
   if(chips.length)ty+=56;
+  // 項目（写真の横、人前などの下に）
+  const c=(r.cat||[]).filter(Boolean);
+  if(c.length){
+    ty+=14;f(24);ctx.fillStyle=C.sub;ctx.fillText('項目',P,ty+13);const x0=P+64;let x=x0;
+    c.forEach((t,k)=>{f(26,700);const w=ctx.measureText(t).width+36;if(x+w>P+tw&&x>x0){x=x0;ty+=60}ctx.fillStyle=C.pink2;rr(ctx,x,ty,w,50,25);ctx.fill();ctx.fillStyle='#ee7f9c';ctx.fillText(t,x+18,ty+10);x+=w;
+      if(k<c.length-1){f(26,700);ctx.fillStyle=C.org;ctx.fillText('›',x+8,ty+9);x+=32}});
+    ty+=50;
+  }
   if(hasPh){
     const x=P+IN-PH;ctx.save();rr(ctx,x,y,PH,PH,36);ctx.clip();
     const s=Math.max(PH/img.width,PH/img.height),w=img.width*s,h=img.height*s;
     ctx.drawImage(img,x+(PH-w)/2,y+(PH-h)/2,w,h);ctx.restore();
   }
-  y=Math.max(ty,hasPh?y+PH:0)+20;
-  // 項目
-  const c=(r.cat||[]).filter(Boolean);
-  if(c.length){
-    ctx.fillStyle=C.line;ctx.fillRect(P,y,IN,3);y+=18;
-    f(26);ctx.fillStyle=C.sub;ctx.fillText('項目',P,y+12);let x=P+80;
-    c.forEach((t,k)=>{f(28,700);const w=ctx.measureText(t).width+40;if(x+w>P+IN){x=P+80;y+=66}ctx.fillStyle=C.pink2;rr(ctx,x,y,w,54,27);ctx.fill();ctx.fillStyle='#ee7f9c';ctx.fillText(t,x+20,y+11);x+=w;
-      if(k<c.length-1){f(28,700);ctx.fillStyle=C.org;ctx.fillText('›',x+10,y+10);x+=38}});
-    y+=54;
-  }
+  y=Math.max(ty,hasPh?y+PH:0)+10;
   const head=(t,en,right)=>{y+=36;ctx.fillStyle=C.pink;rr(ctx,P,y+4,9,46,4);ctx.fill();f(40,700);ctx.fillStyle=C.ink;ctx.fillText(t,P+26,y);const w=ctx.measureText(t).width;f(20,700);ctx.fillStyle=C.org;ctx.fillText(en,P+26+w+20,y+18);if(right){f(26);ctx.fillStyle=C.sub;const rw=ctx.measureText(right).width;ctx.fillText(right,P+IN-rw,y+14)}y+=76};
   // 材料＋栄養
   const ings=r.ings||[],nut=shownNut(r.nut||[]),hasNut=r.kcal||nut.length;
