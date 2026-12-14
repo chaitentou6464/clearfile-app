@@ -160,7 +160,13 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clea
 
 /* ---------- 保存（文字は localStorage、写真は IndexedDB） ---------- */
 let db;
-function load(){try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){db=null}if(!db||!Array.isArray(db.recipes))db={recipes:[]}}
+function load(){try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){db=null}if(!db||!Array.isArray(db.recipes))db={recipes:[]}
+  // お手本のレシピ（1回だけ入る。消したらもう出てこない）
+  if(!db.sampled){db.recipes.push(SAMPLE());db.sampled=true;save()}}
+const SAMPLE=()=>({id:'sample-omurice',title:'オムライス',cat:['ごはん','卵料理','洋食'],serv:'2',time:'25分',kcal:'720',photo:false,updated:Date.now(),
+  ings:[{n:'ごはん',q:'400',u:'g'},{n:'卵',q:'4',u:'個'},{n:'鶏もも肉',q:'120',u:'g'},{n:'玉ねぎ',q:'1/2',u:'個'},{n:'ケチャップ',q:'4',u:'大さじ'},{n:'牛乳',q:'2',u:'大さじ'},{n:'バター',q:'20',u:'g'},{n:'塩こしょう',q:'',u:'少々'},{n:'サラダ油',q:'1',u:'大さじ'}],
+  steps:['鶏肉は1cm角、玉ねぎはみじん切りにする','フライパンにサラダ油を熱し、鶏肉と玉ねぎを炒める。塩こしょうをふる','ごはんを加えてほぐしながら炒め、ケチャップ大さじ3を入れて全体にからめる。2等分してお皿に盛る','卵2個と牛乳大さじ1を混ぜる（1人分ずつ作る）','フライパンにバター半量を溶かし、卵液を流して大きくかき混ぜる。半熟になったら火を止める','卵をチキンライスの上にのせ、残りのケチャップをかけたらできあがり'],
+  nut:[{n:'たんぱく質',v:'24',u:'g'},{n:'脂質',v:'28',u:'g'},{n:'炭水化物',v:'88',u:'g'},{n:'食塩相当量',v:'2.8',u:'g'}]});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('保存できませんでした')}}
 let idb;
 function idbOpen(){return new Promise(res=>{try{const r=indexedDB.open('recipe_photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>{idb=r.result;res()};r.onerror=()=>res()}catch(e){res()}})}
