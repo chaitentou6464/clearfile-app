@@ -207,7 +207,7 @@ function viewHome(){
     <div class="top"><div class="sp"></div><button class="icon-btn" id="more" aria-label="メニュー">⋯</button></div>
     <p class="eyebrow">MY RECIPE NOTE</p>
     <h1 class="serif">レシピノート</h1>
-    <div class="search"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="7" cy="7" r="5.2" fill="none" stroke="#f38fa9" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="#f38fa9" stroke-width="1.6" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="料理名・材料・時間・栄養などでさがす" value="${esc(state.q)}"></div>
+    <div class="search"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="7" cy="7" r="5.2" fill="none" stroke="#f38fa9" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="#f38fa9" stroke-width="1.6" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="料理名・材料・栄養・「30分」など" value="${esc(state.q)}"></div>
     <div class="filters"><select id="c1"></select><select id="c2"></select><select id="c3"></select></div>
   </header>
   <main><div class="count"><span id="cnt"></span><span class="sp"></span><button class="clear hide" id="clr">条件をリセット</button></div><div id="list"></div></main>
@@ -221,16 +221,20 @@ function viewHome(){
   let seq=0;
   const draw=async()=>{
     const my=++seq;
-    const words=state.q.trim().toLowerCase().split(/[\s　]+/).filter(Boolean);
+    let words=state.q.trim().toLowerCase().split(/[\s　]+/).filter(Boolean);
+    // 「30分」「1時間」などは、その時間以内のレシピをさがす
+    const tq=[];words=words.filter(w=>{const m=timeQuery(w);if(m!=null){tq.push(m);return false}return true});
+    const lim=tq.length?Math.min(...tq):null;
     const list=db.recipes.filter(r=>{
       const c=r.cat||[];
       if(state.c1&&c[0]!==state.c1)return false;
       if(state.c2&&c[1]!==state.c2)return false;
       if(state.c3&&c[2]!==state.c3)return false;
+      if(lim!=null){const t=toMin(r.time);if(t==null||t>lim)return false}
       return words.every(w=>searchText(r).includes(w));
-    }).sort((a,b)=>(b.updated||0)-(a.updated||0));
-    const filtered=words.length||state.c1;
-    $('#cnt').textContent=db.recipes.length?(filtered?`${list.length}件見つかりました`:`全${list.length}品`):'';
+    }).sort((a,b)=>lim!=null?(toMin(a.time)-toMin(b.time))||((b.updated||0)-(a.updated||0)):(b.updated||0)-(a.updated||0));
+    const filtered=words.length||state.c1||lim!=null;
+    $('#cnt').textContent=db.recipes.length?(filtered?`${lim!=null?minText(lim)+'以内で ':''}${list.length}件見つかりました`:`全${list.length}品`):'';
     $('#clr').classList.toggle('hide',!filtered);
     $('#list').innerHTML=!db.recipes.length?`<div class="empty">まだレシピがありません<br>下の「＋ レシピを追加」から書いてみましょう</div>`:
       list.length?list.map(r=>card(r,words)).join(''):`<div class="empty">見つかりませんでした</div>`;
@@ -246,6 +250,21 @@ function viewHome(){
   $('#add').onclick=()=>go('/e/new');
   $('#more').onclick=menuSheet;
 }
+const z2h=t=>String(t||'').replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));
+// 所要時間を分になおす（「25分」「1時間30分」「1.5時間」「20」など。わからなければ null）
+function toMin(t){
+  t=z2h(t).replace(/\s/g,'');if(!t)return null;
+  const h=t.match(/(\d+(?:\.\d+)?)時間/),m=t.match(/(\d+)分/);
+  if(h||m)return Math.round((h?parseFloat(h[1])*60:0)+(m?parseInt(m[1]):0));
+  const n=t.match(/^約?(\d+)$/);return n?parseInt(n[1]):null;
+}
+// 検索の言葉が「30分」「1時間」「1時間半」「30分以内」なら分を返す
+function timeQuery(w){
+  w=z2h(w).replace(/(以内|以下|まで)$/,'').replace(/半$/,'30分');
+  if(!/^(\d+(\.\d+)?時間)?(\d+分)?$/.test(w)||!/(時間|分)/.test(w))return null;
+  return toMin(w);
+}
+const minText=m=>m>=60?(Math.floor(m/60)+'時間'+(m%60?m%60+'分':'')):m+'分';
 function searchText(r){
   return [r.title,...(r.cat||[]),r.time,r.serv?r.serv+'人前':'',r.kcal?r.kcal+'kcal':'',
     ...(r.ings||[]).map(i=>i.n+' '+amt(i)),...(r.steps||[]),...(r.nut||[]).map(n=>n.n+' '+n.v+n.u)].join(' ').toLowerCase();
