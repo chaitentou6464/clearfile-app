@@ -2,7 +2,7 @@
   "id": "./index.html",
   "name": "レシピノート",
   "short_name": "レシピノート",
-  "description": "食材ごとにレシピ（材料・作り方）を保存するアプリ",
+  "description": "項目ごとにレシピ（材料・作り方・栄養・写真）を保存するアプリ",
   "lang": "ja",
   "start_url": "./index.html",
   "scope": "./",
