@@ -61,7 +61,10 @@ nav button.on .ic{background:#e9f0ff}
 .seg2{display:flex;background:var(--bg);border-radius:10px;padding:3px}.seg2 button{border:0;background:none;padding:6px 14px;border-radius:8px;font-size:13.5px;font-weight:600;color:var(--sub)}.seg2 button.on{background:var(--acc);color:#fff}.seg2 button.on.off{background:#64748b}
 .dexp{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}.dpt{font-size:24px}.dpt small{font-size:12px}.dbk{margin-top:2px;line-height:1.5}
 .btn.sm{height:38px;font-size:14px;margin-top:0}
-.lrow{cursor:pointer;flex:1;min-width:0}#lb{scroll-margin-top:120px}
+.lrow{cursor:pointer;flex:1;min-width:0}
+.calcard .cal.calw{grid-template-columns:repeat(7,1fr) 1.2fr}.cal .h.sat{color:#2563eb}.cal .h.sun{color:#dc2626}.cal .h.wkh{font-weight:700;color:var(--ink)}
+.cal .d.wk{background:#eef2ff;color:var(--ink);font-size:12.5px;font-weight:800;border-radius:10px}.cal .d.wk em{font-weight:600}.cal .d.wk.done{background:#ecfdf5;color:#047857}.cal .d.wk.sel{background:var(--ink);color:#fff}.cal .d.wk.sel em{color:#fff}
+.wkrow{cursor:pointer}#lb{scroll-margin-top:120px}
 .pbar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f3e8ff;color:#5b21b6;border-radius:12px;padding:8px 10px;margin-bottom:8px}.pbar .sub{color:#6d28d9}.pastecard{box-shadow:0 0 0 2px #a78bfa}
 .dexp select{height:38px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 8px;font-size:14px;color:var(--ink)}
 .expsum{margin-top:12px;padding:10px 12px;background:var(--bg);border-radius:12px}.expsum b{font-size:18px}.expsum small{font-size:12px}
@@ -1208,17 +1211,36 @@ function dayPanel(ym,k,m,PI){
     <div class="sub dbk">${PI&&PI.rows.length?PI.rows.map(x=>`${esc(x.label)} ${f1(x.q)}${esc(x.unit)}`).join('・'):'目標・足切りが残っている項目はありません'}</div>
     <button class="btn sm" data-a="pledit" style="margin-top:8px">この日の予定を自分で入れる</button></div></div>`;
 }
+function addD(k,n){const d=new Date(k.slice(0,4),k.slice(5,7)-1,Number(k.slice(8))+n);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+// 月曜〜日曜の1週間のポイント（実績＋これからの想定）
+function weekInfo(mon,PIc){const days=[];let got=0,fut=0;
+  for(let i=0;i<7;i++){const k=addD(mon,i),ym=k.slice(0,7),m=monthOf(ym);
+    if(SETS_ON&&!(ym in PIc))PIc[ym]=planInfo(ym);
+    const off=m.off.includes(k),e=off?null:SETS_ON?dayExp(m,k,PIc[ym]):(k<=todayKey?{kind:'done',pt:dayPts(m,k)}:null);
+    if(e){if(e.kind==='done')got+=e.pt;else fut+=e.pt;}days.push({k,off,e});}
+  return{days,got,fut};}
+function weekPanel(mon,PIc){const w=weekInfo(mon,PIc),sun=addD(mon,6),md=k=>Number(k.slice(5,7))+'/'+Number(k.slice(8));
+  const rows=w.days.map(({k,off,e})=>{const c=off?'var(--sub)':!e?'var(--sub)':e.kind==='done'?'var(--ok)':e.kind==='plan'?'#7c3aed':'var(--acc)';
+    return `<div class="drow wkrow" data-a="pick" data-k="${k}"><span>${'月火水木金土日'[(dow(k)+6)%7]} ${md(k)}${k===todayKey?' <span class="sub">今日</span>':''}</span><b style="color:${c}">${off?'休み':e?fmt(Math.round(e.pt))+'pt':k<todayKey?'0pt':'—'}<span class="sub" style="font-weight:400">${e&&e.kind!=='done'?(e.kind==='plan'?' 予定':' 想定'):''}</span></b></div>`;}).join('');
+  return `<div class="dpan"><div class="between" style="align-items:flex-start"><div><b class="dttl">${md(mon)}（月）〜${md(sun)}（日）</b><div class="sub">1週間のポイント</div></div><b class="dpt">${fmt(Math.round(w.got+w.fut))}<small> pt</small></b></div>
+    <div class="sub" style="margin-top:2px">実績 <b style="color:var(--ok)">${fmt(Math.round(w.got))}pt</b>${w.fut>0?` ＋ これからの想定 <b style="color:var(--acc)">${fmt(Math.round(w.fut))}pt</b>`:''}</div>
+    <div style="margin-top:6px">${rows}</div><div class="sub" style="margin-top:4px">日付をタップすると、その日の入力に戻ります。</div></div>`;}
 function calView(ym,m){
   const n=daysIn(ym),first=dow(dkey(ym,1)),PI=SETS_ON?planInfo(ym):null;
   if(view.sel.slice(0,7)!==ym)view.sel=ym===curYM?todayKey:dkey(ym,1);
-  let g='<div class="cal">'+['日','月','火','水','木','金','土'].map(w=>`<div class="h">${w}</div>`).join('');
-  for(let i=0;i<first;i++)g+='<div></div>';
+  const lead=(first+6)%7,PIc={};PIc[ym]=PI;
+  let g='<div class="cal calw">'+['月','火','水','木','金','土','日'].map((w,i)=>`<div class="h ${i===5?'sat':i===6?'sun':''}">${w}</div>`).join('')+'<div class="h wkh">週計</div>';
+  for(let i=0;i<lead;i++)g+='<div></div>';
+  const wkCell=k=>{const mon=addD(k,-((dow(k)+6)%7)),w=weekInfo(mon,PIc),all=w.got+w.fut,cls=w.fut>0?(w.got>0?'mix':'fut'):'done';
+    return `<button class="d wk ${cls} ${view.selW===mon?'sel':''}" data-a="pickw" data-k="${mon}"><span>${fmt(Math.round(all))}</span><em>pt</em></button>`;};
   for(let d=1;d<=n;d++){
     const k=dkey(ym,d),off=m.off.includes(k),e=m.entries[k],has=e&&Object.values(e).some(v=>Number(v));
     const ex=SETS_ON?dayExp(m,k,PI):null,cls=ex?(ex.kind==='done'?'got':ex.kind==='plan'?'mine':'exp'):'';
-    g+=`<button class="d ${off?'off':''} ${k===todayKey?'today':''} ${k===view.sel?'sel':''} ${has?'has':''} ${cls}" data-a="pick" data-k="${k}">${d}<em>${off?'休':ex?fmt(Math.round(ex.pt)):has?'●':''}</em></button>`;
+    g+=`<button class="d ${off?'off':''} ${k===todayKey?'today':''} ${k===view.sel&&!view.selW?'sel':''} ${has?'has':''} ${cls}" data-a="pick" data-k="${k}">${d}<em>${off?'休':ex?fmt(Math.round(ex.pt)):has?'●':''}</em></button>`;
+    if(dow(k)===0)g+=wkCell(k);else if(d===n){for(let i=(dow(k)+6)%7+1;i<7;i++)g+='<div></div>';g+=wkCell(k);}
   }
   g+='</div>';
+  if(view.selW&&(view.selW>dkey(ym,n)||addD(view.selW,6)<dkey(ym,1)))view.selW=null;
   const k=view.sel,off=m.off.includes(k),[,mm,dd]=k.split('-');
   let det=`<div class="iname">${Number(mm)}月${Number(dd)}日の実績</div>`;
   if(!S.items.length)det+=`<div class="sub" style="margin-top:8px">項目を追加すると、ここで実績を入力できます。</div>`;
@@ -1230,7 +1252,7 @@ function calView(ym,m){
   const hint=om?`<div class="omhint">休みの日をタップしてください。もう一度タップすると出勤に戻ります。終わったら右上の「入力完了」を押してください。</div>`:'';
   const pm=!om&&view.pasteMode&&view.clip;
   const pbar=pm?`<div class="pbar"><div><b>📋 ${fmt(planPt(view.clip))}pt の予定をコピー中</b><div class="sub">貼り付けたい日をタップ（何日でもOK）。もう一度タップで取り消し</div></div><button class="mini" data-a="pasteend" style="padding:0 14px;flex:none;white-space:nowrap">終わる</button></div>`:'';
-  return `<div class="card calcard ${om?'omcard':''} ${pm?'pastecard':''}">${head}${pbar}${g}${om?hint:pm?sum:dayPanel(ym,k,m,PI)+sum}</div>${om||off?'':`${logBlock(k)}<div class="card">${det}</div>`}`;
+  return `<div class="card calcard ${om?'omcard':''} ${pm?'pastecard':''}">${head}${pbar}${g}${om?hint:pm?sum:(view.selW?weekPanel(view.selW,PIc):dayPanel(ym,k,m,PI))+sum}</div>${om||off||view.selW?'':`${logBlock(k)}<div class="card">${det}</div>`}`;
 }
 function setView(ym,m){
   const mo=Number(ym.split('-')[1]);
@@ -1517,7 +1539,8 @@ $app.addEventListener('click',e=>{
     if(k<todayKey||m.off.includes(k)){setMsg(k<todayKey?'過ぎた日には貼り付けできません':'休みの日には貼り付けできません');return;}
     m.plan=m.plan||{};const cur=m.plan[k],same=cur&&JSON.stringify(cur)===JSON.stringify(view.clip);
     if(same)delete m.plan[k];else m.plan[k]=view.clip.map(q=>Object.assign({},q));view.sel=k;changed();render();return;}
-  if(a==='pick'){if(view.offMode){toggleOffDay(t.dataset.k);render();return;}view.sel=t.dataset.k;view.planEdit=null;render();return;}
+  if(a==='pickw'){view.selW=view.selW===t.dataset.k?null:t.dataset.k;view.planEdit=null;render();return;}
+  if(a==='pick'){view.selW=null;if(t.dataset.k&&t.dataset.k.slice(0,7)!==view.ym&&!view.offMode&&!view.pasteMode)view.ym=t.dataset.k.slice(0,7);if(view.offMode){toggleOffDay(t.dataset.k);render();return;}view.sel=t.dataset.k;view.planEdit=null;render();return;}
   if(a==='toggleOff'){toggleOffDay(view.sel);render();return;}
   if(a==='dayoff'){const k=view.sel,want=t.dataset.v==='1',m=monthOf(k.slice(0,7));if(m.off.includes(k)!==want){toggleOffDay(k);view.planEdit=null;}render();return;}
   if(a==='pledit'){const k=t.dataset.k||view.sel,p=planOf(monthOf(k.slice(0,7)),k);const f=S.items[0];view.planEdit={k,parts:p?p.map(q=>({i:q.i,s:q.s||null,q:q.q})):(f?[{i:f.id,s:(subsOf(f)[0]||{}).id||null,q:1}]:[])};render();return;}
